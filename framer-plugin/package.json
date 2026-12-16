@@ -1,0 +1,24 @@
+{
+  "name": "madeagentic-framer-plugin",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "pack": "npm run build && zip -qr madeagentic-framer-plugin.zip framer.json dist src public index.html package.json tsconfig.json vite.config.ts README.md"
+  },
+  "dependencies": {
+    "framer-plugin": "^3.10.3",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react-swc": "^3.7.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3",
+    "vite-plugin-framer": "^1.1.1"
+  }
+}

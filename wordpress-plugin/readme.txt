@@ -51,9 +51,9 @@ Source code is maintained at https://github.com/initphase/madeagentic/tree/maste
 
 1. In WordPress, go to **Plugins > Add New**, search for **MadeAgentic**, install, and activate **MadeAgentic: AI Receptionist, Chatbot & Appointment Booking** (or upload the plugin zip).
 2. Open **Settings > AI Receptionist**.
-3. Click **Build my agent from this site** to generate a live voice and text preview from your public pages automatically, or paste an existing Agent ID (`ag_...`).
-4. In MadeAgentic, connect **Cal.com**, **Calendly**, or **Microsoft Bookings** under **Integrations** and set your qualifying questions under **Goals**.
-5. Paste your Agent ID into WordPress, choose any pages to exclude, and click **Save Changes**.
+3. Click **Create live preview chatbot (no login)** to generate a live voice and text preview directly on your site and get your private claim link, or paste an existing Agent ID (`ag_...`).
+4. Click **Claim your chatbot (30 days free)** to keep it in your MadeAgentic account (after 30 days it stays on Free up to 10 chats/month with the MadeAgentic link, or upgrades to Core at $99/mo), connect **Cal.com**, **Calendly**, or **Microsoft Bookings**, and set qualifying questions.
+5. Choose any pages to exclude under **Pages without the widget** and click **Save Changes**.
 
 == Frequently Asked Questions ==
 
@@ -108,7 +108,8 @@ English, German, Spanish, French, Italian, Portuguese, Dutch, Japanese, Korean, 
 == Changelog ==
 
 = 1.1.0 =
-* Auto-starts the live site preview when clicking "Build my agent from this site" (`auto=1`).
+* Adds 1-click zero-login live preview creation (`POST https://madeagentic.com/api/agent-preview` with `ref=wp`), auto-filling the Agent ID and surfacing the private 30-day free trial claim link inside WordPress Settings.
+* Auto-starts the live site preview when clicking "Open MadeAgentic builder" (`auto=1`).
 * Adds direct dashboard links for calendar integrations (Cal.com, Calendly, Microsoft Bookings) and Core phone setup once connected.
 * Adds a dismissible post-setup feedback link on the plugin settings page after 14 days connected.
 * Updates documentation and FAQs for direct Cal.com, Calendly, and Microsoft Bookings API booking (website chat and Core phone calls), sitemap recrawl sync, and custom phone greetings.
@@ -125,10 +126,11 @@ Faster 1-click preview launch from WordPress settings, dashboard shortcuts when 
 
 This plugin connects to MadeAgentic, a service operated by Initphase Pte. Ltd. (UEN 202615594C), 160 Robinson Road, #14-04 Singapore Business Federation Center, Singapore 068914.
 
-It loads the widget script from https://cdn.madeagentic.com/widget.js when a page is shown, and the widget talks to https://core.madeagentic.com.
+It loads the widget script from https://cdn.madeagentic.com/widget.js when a page is shown, and the widget talks to https://core.madeagentic.com. When an administrator clicks **Create live preview chatbot (no login)** in Settings, WordPress sends a POST request to `https://madeagentic.com/api/agent-preview` containing your site URL (`home_url()`) and the WordPress administrator email (used solely to prefill the signup form on the returned private claim URL).
 
 What is sent:
 
+* Your site URL and WordPress admin email when an admin triggers zero-login preview creation.
 * Your agent ID, which is public.
 * The address of the page the visitor is on.
 * What the visitor writes in the chat, and the voice audio of the conversation, to answer it.

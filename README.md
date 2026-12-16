@@ -1,6 +1,6 @@
 # MadeAgentic
 
-Public developer tools, MCP server documentation, agent skills, and the official WordPress plugin for [MadeAgentic](https://madeagentic.com), the AI receptionist for websites and phone.
+Public developer tools, MCP server documentation, agent skills, and official marketplace plugins (WordPress, Framer, Webflow) for [MadeAgentic](https://madeagentic.com), the AI receptionist for websites and phone.
 
 MadeAgentic answers visitors 24/7 from your own pages in voice and text across 10 languages, asks qualifying questions, books directly into Cal.com, Calendly, or Microsoft Bookings inside the chat, and emails your team a summary of each conversation. On Core, the paid plan, the same agent answers phone calls on a local US, Canadian, or UK number (200 phone minutes a month) and can book into connected calendars aloud.
 
@@ -10,7 +10,9 @@ MadeAgentic answers visitors 24/7 from your own pages in voice and text across 1
 |---|---|---|
 | [`mcp/`](mcp/README.md) | Remote Streamable HTTP MCP server (`https://mcp.madeagentic.com/mcp`) and `server.json` manifest | MIT |
 | [`skills/`](skills/website-chatbot/SKILL.md) | Coding agent skills (`npx skills add initphase/madeagentic --skill website-chatbot`) | MIT |
-| [`wordpress-plugin/`](wordpress-plugin/README.md) | Official [MadeAgentic AI Receptionist](https://wordpress.org/plugins/madeagentic-ai-receptionist/) WordPress plugin | GPLv2 or later |
+| [`wordpress-plugin/`](wordpress-plugin/README.md) | Official [MadeAgentic AI Receptionist](https://wordpress.org/plugins/madeagentic-ai-receptionist/) WordPress plugin (`v1.1.0` zero-login preview + claim loop) | GPLv2 or later |
+| [`framer-plugin/`](framer-plugin/README.md) | Framer Marketplace plugin (`framer.setCustomCode`, `?ref=framer`) | MIT |
+| [`webflow-app/`](webflow-app/README.md) | Webflow Designer Extension + Custom Code API v2 app (`?ref=webflow`) | MIT |
 
 ## Quick Start
 
@@ -40,14 +42,17 @@ npx skills add initphase/madeagentic --skill website-chatbot
 
 The same skill is also published at [`https://madeagentic.com/.well-known/agent-skills/index.json`](https://madeagentic.com/.well-known/agent-skills/index.json).
 
-### 3. Official WordPress Plugin
+### 3. Official WordPress, Framer & Webflow Plugins
 
-Install from [WordPress.org](https://wordpress.org/plugins/madeagentic-ai-receptionist/) or via WP-CLI:
+- **WordPress** (one-click zero-login preview + claim in Settings > AI Receptionist, or WP-CLI):
 
 ```bash
 wp plugin install madeagentic-ai-receptionist --activate
 wp option update madeagentic_ai_receptionist_agent_id "ag_REPLACE_WITH_PUBLIC_ID"
 ```
+
+- **Framer** ([`framer-plugin/`](framer-plugin/README.md)): builds a zero-login live preview (`?ref=framer`) and installs the widget at `bodyEnd` via `framer.setCustomCode()`.
+- **Webflow** ([`webflow-app/`](webflow-app/README.md)): builds a zero-login live preview (`?ref=webflow`) and installs/cleans up via Webflow's Custom Code API v2.
 
 ## Plans & Links
 
