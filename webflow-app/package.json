@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "pack": "npm run build && zip -qr madeagentic-webflow-app.zip webflow.json dist src index.html package.json tsconfig.json vite.config.ts README.md"
+    "pack": "npm run build && zip -qr source-maps.zip dist/assets/*.map package.json package-lock.json README.md && find dist -name '*.map' -delete && npx --yes @webflow/webflow-cli extension bundle --no-input && zip -qr madeagentic-webflow-app.zip webflow.json dist src index.html package.json package-lock.json tsconfig.json vite.config.ts README.md"
   },
   "dependencies": {
     "react": "^18.3.1",
