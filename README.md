@@ -10,7 +10,7 @@ MadeAgentic answers visitors 24/7 from your own pages in voice and text across 1
 |---|---|---|
 | [`mcp/`](mcp/README.md) | Remote Streamable HTTP MCP server (`https://mcp.madeagentic.com/mcp`) and `server.json` manifest | MIT |
 | [`skills/`](skills/website-chatbot/SKILL.md) | Coding agent skills (`npx skills add initphase/madeagentic --skill website-chatbot`) | MIT |
-| [`wordpress-plugin/`](wordpress-plugin/README.md) | Official [MadeAgentic AI Receptionist](https://wordpress.org/plugins/madeagentic-ai-receptionist/) WordPress plugin (`v1.1.0` zero-login preview + claim loop) | GPLv2 or later |
+| [`wordpress-plugin/`](wordpress-plugin/README.md) | Official [MadeAgentic AI Receptionist](https://wordpress.org/plugins/madeagentic-ai-receptionist/) WordPress plugin (`v1.2.0` zero-login preview + claim loop) | GPLv2 or later |
 | [`framer-plugin/`](framer-plugin/README.md) | Framer Marketplace plugin (`framer.setCustomCode`, `?ref=framer`) | MIT |
 | [`webflow-app/`](webflow-app/README.md) | Webflow Designer Extension + Custom Code API v2 app (`?ref=webflow`) | MIT |
 

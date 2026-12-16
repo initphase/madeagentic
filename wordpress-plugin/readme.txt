@@ -4,7 +4,7 @@ Tags: ai receptionist, ai chatbot, appointment booking, answering service, lead 
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -107,9 +107,12 @@ English, German, Spanish, French, Italian, Portuguese, Dutch, Japanese, Korean, 
 
 == Changelog ==
 
-= 1.1.0 =
+= 1.2.0 =
 * Adds 1-click zero-login live preview creation (`POST https://madeagentic.com/api/agent-preview` with `ref=wp`), auto-filling the Agent ID and surfacing the private 30-day free trial claim link inside WordPress Settings.
-* Auto-starts the live site preview when clicking "Open MadeAgentic builder" (`auto=1`).
+* Adds private claim-link dismissal and clean uninstall cleanup for temporary preview/claim options.
+
+= 1.1.0 =
+* Auto-starts the live site preview when clicking "Build my agent from this site" (`auto=1`).
 * Adds direct dashboard links for calendar integrations (Cal.com, Calendly, Microsoft Bookings) and Core phone setup once connected.
 * Adds a dismissible post-setup feedback link on the plugin settings page after 14 days connected.
 * Updates documentation and FAQs for direct Cal.com, Calendly, and Microsoft Bookings API booking (website chat and Core phone calls), sitemap recrawl sync, and custom phone greetings.
@@ -118,6 +121,9 @@ English, German, Spanish, French, Italian, Portuguese, Dutch, Japanese, Korean, 
 * First version. Connect an agent, show the widget on every page, exclude pages.
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+1-click zero-login live preview and claim flow inside WordPress Settings.
 
 = 1.1.0 =
 Faster 1-click preview launch from WordPress settings, dashboard shortcuts when connected, and updated setup docs for direct calendar booking.
