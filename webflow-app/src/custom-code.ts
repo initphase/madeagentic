@@ -1,164 +1,77 @@
-const WEBFLOW_API_BASE = "https://api.webflow.com/v2";
+export const MADEAGENTIC_SITE_URL = "https://madeagentic.com";
 
-export const WIDGET_SCRIPT_ID = "madeagentic_ai_receptionist";
-export const WIDGET_SCRIPT_VERSION = "1.0.0";
-export const WIDGET_SCRIPT_LOCATION = "https://cdn.madeagentic.com/widget.js";
-export const API_BASE_URL = "https://core.madeagentic.com";
+export type InstallResult =
+  | { ok: true; siteId: string; agentPublicId: string; scriptId: string; version: string }
+  | { ok: false; code: "WEBFLOW_AUTH_REQUIRED"; authorizeUrl: string; error: string }
+  | { ok: false; code?: string; authorizeUrl?: undefined; error: string };
 
-export interface RegisteredScriptResult {
-  id: string;
-  version: string;
-  displayName: string;
-  hostedLocation: string;
-}
-
-export interface SiteCustomCodeEntry {
-  id: string;
-  location: "header" | "footer";
-  version: string;
-  attributes?: Record<string, string>;
-}
-
-function assertValidSiteId(siteId: string): string {
-  const clean = siteId.trim();
-  if (!/^[a-zA-Z0-9_-]{8,64}$/.test(clean)) {
-    throw new Error("Invalid Webflow siteId.");
+export async function installWidgetOnWebflowSite(params: {
+  siteId: string;
+  agentPublicId: string;
+  idToken?: string | null;
+}): Promise<InstallResult> {
+  const res = await fetch(`${MADEAGENTIC_SITE_URL}/api/webflow/install`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({
+      siteId: params.siteId.trim(),
+      agentPublicId: params.agentPublicId.trim(),
+      ...(params.idToken ? { idToken: params.idToken } : {}),
+    }),
+  });
+  const json = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    siteId?: string;
+    agentPublicId?: string;
+    scriptId?: string;
+    version?: string;
+    code?: string;
+    authorizeUrl?: string;
+    error?: string;
+  };
+  if (res.status === 401 && json.code === "WEBFLOW_AUTH_REQUIRED" && json.authorizeUrl) {
+    return {
+      ok: false,
+      code: "WEBFLOW_AUTH_REQUIRED",
+      authorizeUrl: json.authorizeUrl,
+      error: json.error || "Authorize MadeAgentic in Webflow to finish installing.",
+    };
   }
-  return clean;
-}
-
-function authHeaders(accessToken: string): Record<string, string> {
-  const token = accessToken.trim();
-  if (!token) throw new Error("Webflow OAuth access token is required.");
+  if (!res.ok || !json.ok) {
+    return {
+      ok: false,
+      code: json.code,
+      error: json.error || "Failed to install widget on Webflow site.",
+    };
+  }
   return {
-    Authorization: `Bearer ${token}`,
-    "Content-Type": "application/json",
-    Accept: "application/json",
+    ok: true,
+    siteId: json.siteId || params.siteId.trim(),
+    agentPublicId: json.agentPublicId || params.agentPublicId.trim(),
+    scriptId: json.scriptId || "",
+    version: json.version || "1.0.0",
   };
 }
 
-/**
- * Registers the immutable MadeAgentic hosted widget script on a Webflow site via Data API v2.
- * Note: Webflow registered scripts are immutable per (id, version); bump WIDGET_SCRIPT_VERSION for updates.
- */
-export async function registerHostedWidgetScript(params: {
+export async function removeWidgetFromWebflowSite(params: {
   siteId: string;
-  accessToken: string;
-  integrityHash: string;
-  version?: string;
-}): Promise<RegisteredScriptResult> {
-  const siteId = assertValidSiteId(params.siteId);
-  const version = params.version ?? WIDGET_SCRIPT_VERSION;
-  const res = await fetch(`${WEBFLOW_API_BASE}/sites/${encodeURIComponent(siteId)}/registered_scripts/hosted`, {
-    method: "POST",
-    headers: authHeaders(params.accessToken),
+  idToken?: string | null;
+  clearCredential?: boolean;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const res = await fetch(`${MADEAGENTIC_SITE_URL}/api/webflow/install`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
     body: JSON.stringify({
-      hostedLocation: WIDGET_SCRIPT_LOCATION,
-      integrityHash: params.integrityHash,
-      canCopy: true,
-      version,
-      displayName: "MadeAgentic AI Receptionist",
+      siteId: params.siteId.trim(),
+      ...(params.idToken ? { idToken: params.idToken } : {}),
+      ...(params.clearCredential ? { clearCredential: true } : {}),
     }),
   });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Webflow registerScript failed (${res.status}): ${text || res.statusText}`);
+  const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+  if (!res.ok || !json.ok) {
+    return { ok: false, error: json.error || "Failed to remove widget from Webflow site." };
   }
-  return (await res.json()) as RegisteredScriptResult;
-}
-
-/** Reads currently applied site-level custom code entries so other installed scripts are preserved. */
-export async function listSiteCustomCode(params: {
-  siteId: string;
-  accessToken: string;
-}): Promise<SiteCustomCodeEntry[]> {
-  const siteId = assertValidSiteId(params.siteId);
-  const res = await fetch(`${WEBFLOW_API_BASE}/sites/${encodeURIComponent(siteId)}/custom_code`, {
-    method: "GET",
-    headers: authHeaders(params.accessToken),
-  });
-  if (res.status === 404) return [];
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Webflow getCustomCode failed (${res.status}): ${text || res.statusText}`);
-  }
-  const data = (await res.json()) as { scripts?: SiteCustomCodeEntry[] };
-  return Array.isArray(data.scripts) ? data.scripts : [];
-}
-
-/**
- * Applies the registered MadeAgentic script in the site footer (`location: "footer"`) with `data-agent-id`
- * and `data-api-base-url`, preserving existing third-party scripts on the site.
- */
-export async function applySiteWidgetScript(params: {
-  siteId: string;
-  accessToken: string;
-  scriptId: string;
-  agentPublicId: string;
-  version?: string;
-}): Promise<void> {
-  const siteId = assertValidSiteId(params.siteId);
-  if (!/^ag_[0-9a-f]{32}$/.test(params.agentPublicId.trim())) {
-    throw new Error("Invalid MadeAgentic agent publicId.");
-  }
-
-  const existing = await listSiteCustomCode({ siteId, accessToken: params.accessToken });
-  const preserved = existing.filter((entry) => entry.id !== params.scriptId);
-  const scripts: SiteCustomCodeEntry[] = [
-    ...preserved,
-    {
-      id: params.scriptId,
-      location: "footer",
-      version: params.version ?? WIDGET_SCRIPT_VERSION,
-      attributes: {
-        "data-agent-id": params.agentPublicId.trim(),
-        "data-api-base-url": API_BASE_URL,
-      },
-    },
-  ];
-
-  const res = await fetch(`${WEBFLOW_API_BASE}/sites/${encodeURIComponent(siteId)}/custom_code`, {
-    method: "PUT",
-    headers: authHeaders(params.accessToken),
-    body: JSON.stringify({ scripts }),
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Webflow applySiteCustomCode failed (${res.status}): ${text || res.statusText}`);
-  }
-}
-
-/**
- * Cleanly removes MadeAgentic's registered script from the site's custom code during app uninstall or disconnect.
- */
-export async function removeSiteWidgetScript(params: {
-  siteId: string;
-  accessToken: string;
-  scriptId: string;
-}): Promise<void> {
-  const siteId = assertValidSiteId(params.siteId);
-  const existing = await listSiteCustomCode({ siteId, accessToken: params.accessToken });
-  const remaining = existing.filter((entry) => entry.id !== params.scriptId);
-
-  if (remaining.length === 0) {
-    const delRes = await fetch(`${WEBFLOW_API_BASE}/sites/${encodeURIComponent(siteId)}/custom_code`, {
-      method: "DELETE",
-      headers: authHeaders(params.accessToken),
-    });
-    if (!delRes.ok && delRes.status !== 404) {
-      const text = await delRes.text().catch(() => "");
-      throw new Error(`Webflow removeSiteCustomCode failed (${delRes.status}): ${text || delRes.statusText}`);
-    }
-    return;
-  }
-
-  const putRes = await fetch(`${WEBFLOW_API_BASE}/sites/${encodeURIComponent(siteId)}/custom_code`, {
-    method: "PUT",
-    headers: authHeaders(params.accessToken),
-    body: JSON.stringify({ scripts: remaining }),
-  });
-  if (!putRes.ok) {
-    const text = await putRes.text().catch(() => "");
-    throw new Error(`Webflow removeSiteCustomCode failed (${putRes.status}): ${text || putRes.statusText}`);
-  }
+  return { ok: true };
 }

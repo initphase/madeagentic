@@ -1,18 +1,23 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  applySiteWidgetScript,
-  registerHostedWidgetScript,
-  removeSiteWidgetScript,
-  WIDGET_SCRIPT_ID,
+  MADEAGENTIC_SITE_URL,
+  installWidgetOnWebflowSite,
+  removeWidgetFromWebflowSite,
 } from "./custom-code";
 
 const AGENT_ID_RE = /^ag_[0-9a-f]{32}$/;
-const SITE_URL = "https://madeagentic.com";
+
+interface StoredWebflowPreview {
+  publicId: string;
+  previewUrl: string;
+  claimUrl: string;
+}
 
 declare global {
   interface Window {
     webflow?: {
       getSiteInfo?: () => Promise<{ siteId?: string; siteName?: string; domains?: Array<{ url?: string }> }>;
+      getIdToken?: () => Promise<string>;
       notify?: (opts: { type: "Info" | "Success" | "Error"; message: string }) => Promise<void>;
     };
   }
@@ -31,24 +36,73 @@ function normalizeSiteHost(raw: string): string | null {
   }
 }
 
+function storageKey(siteId: string): string {
+  return `madeagentic_webflow_preview:${siteId || "default"}`;
+}
+
+function readStoredPreview(siteId: string): StoredWebflowPreview | null {
+  try {
+    const raw = window.localStorage.getItem(storageKey(siteId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredWebflowPreview>;
+    if (
+      typeof parsed.publicId === "string" &&
+      AGENT_ID_RE.test(parsed.publicId) &&
+      typeof parsed.claimUrl === "string" &&
+      parsed.claimUrl.startsWith(`${MADEAGENTIC_SITE_URL}/`)
+    ) {
+      return {
+        publicId: parsed.publicId,
+        previewUrl:
+          typeof parsed.previewUrl === "string" && parsed.previewUrl.startsWith(`${MADEAGENTIC_SITE_URL}/`)
+            ? parsed.previewUrl
+            : `${MADEAGENTIC_SITE_URL}/preview/${parsed.publicId}?ref=webflow`,
+        claimUrl: parsed.claimUrl,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredPreview(siteId: string, value: StoredWebflowPreview | null): void {
+  try {
+    if (!value) {
+      window.localStorage.removeItem(storageKey(siteId));
+      return;
+    }
+    window.localStorage.setItem(storageKey(siteId), JSON.stringify(value));
+  } catch {
+    // Ignore storage errors in sandboxed contexts.
+  }
+}
+
 export function App() {
   const [siteUrlInput, setSiteUrlInput] = useState("");
   const [siteId, setSiteId] = useState("");
   const [agentIdInput, setAgentIdInput] = useState("");
-  const [accessToken, setAccessToken] = useState("");
-  const [integrityHash, setIntegrityHash] = useState("");
-  const [registeredScriptId, setRegisteredScriptId] = useState(WIDGET_SCRIPT_ID);
   const [connectedAgentId, setConnectedAgentId] = useState<string | null>(null);
+  const [storedPreview, setStoredPreview] = useState<StoredWebflowPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const siteIdRef = useRef(siteId);
+  siteIdRef.current = siteId;
 
   useEffect(() => {
     let active = true;
     async function loadSiteInfo() {
       const info = await window.webflow?.getSiteInfo?.().catch(() => null);
       if (!active || !info) return;
-      if (info.siteId) setSiteId(info.siteId);
+      if (info.siteId) {
+        setSiteId(info.siteId);
+        const saved = readStoredPreview(info.siteId);
+        if (saved) {
+          setStoredPreview(saved);
+          setAgentIdInput(saved.publicId);
+        }
+      }
       const firstDomain = info.domains?.find((d) => typeof d.url === "string" && d.url)?.url;
       if (firstDomain) setSiteUrlInput(firstDomain);
     }
@@ -58,16 +112,74 @@ export function App() {
     };
   }, []);
 
-  const handleOpenPreviewBuilder = () => {
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== MADEAGENTIC_SITE_URL) return;
+      const data = event.data as {
+        type?: unknown;
+        public_id?: unknown;
+        preview_url?: unknown;
+        claim_url?: unknown;
+        agentPublicId?: unknown;
+        siteId?: unknown;
+        status?: unknown;
+      } | null;
+      if (!data) return;
+
+      if (data.type === "madeagentic:preview-created" && typeof data.public_id === "string" && AGENT_ID_RE.test(data.public_id)) {
+        const publicId = data.public_id;
+        const previewUrl =
+          typeof data.preview_url === "string" && data.preview_url.startsWith(`${MADEAGENTIC_SITE_URL}/`)
+            ? data.preview_url
+            : `${MADEAGENTIC_SITE_URL}/preview/${publicId}?ref=webflow`;
+        const claimUrl =
+          typeof data.claim_url === "string" && data.claim_url.startsWith(`${MADEAGENTIC_SITE_URL}/`)
+            ? data.claim_url
+            : `${MADEAGENTIC_SITE_URL}/signup?agentPublicId=${publicId}&ref=webflow`;
+
+        const saved: StoredWebflowPreview = { publicId, previewUrl, claimUrl };
+        setAgentIdInput(publicId);
+        setStoredPreview(saved);
+        writeStoredPreview(siteIdRef.current, saved);
+        setErrorMessage(null);
+        setStatusMessage("Live preview created! Click Install on Webflow site below.");
+        return;
+      }
+
+      if (data.type === "madeagentic:webflow-connected" && data.status === "installed" && typeof data.agentPublicId === "string") {
+        setConnectedAgentId(data.agentPublicId);
+        if (typeof data.siteId === "string" && data.siteId) {
+          setSiteId(data.siteId);
+        }
+        setErrorMessage(null);
+        setStatusMessage("Installed in Webflow footer Custom Code. Click Publish in Webflow to go live.");
+        void window.webflow?.notify?.({ type: "Success", message: "MadeAgentic widget installed. Publish site to go live." });
+      }
+    };
+
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
+  const handleOpenPreviewPopup = () => {
     setErrorMessage(null);
+    setStatusMessage(null);
     const host = normalizeSiteHost(siteUrlInput);
     if (!host) {
       setErrorMessage("Enter your published Webflow domain (for example, mysite.com or mysite.webflow.io).");
       return;
     }
-    const url = `${SITE_URL}/generate?ref=webflow&domain=${encodeURIComponent(host)}&auto=1`;
-    window.open(url, "_blank", "noopener,noreferrer");
-    setStatusMessage("Builder opened in a new tab. After generating, paste your Agent ID (ag_...) below.");
+    const params = new URLSearchParams({
+      ref: "webflow",
+      domain: host,
+      openerOrigin: window.location.origin,
+    });
+    window.open(
+      `${MADEAGENTIC_SITE_URL}/marketplace/connect?${params.toString()}`,
+      "madeagentic-webflow-preview",
+      "width=480,height=680",
+    );
+    setStatusMessage("Complete the quick verification in the popup to build your preview.");
   };
 
   const handleInstall = async (event: React.FormEvent) => {
@@ -80,33 +192,39 @@ export function App() {
       setErrorMessage("Enter a valid Agent ID starting with ag_ followed by 32 hex characters.");
       return;
     }
-    if (!siteId.trim() || !accessToken.trim() || !integrityHash.trim()) {
-      setErrorMessage("Site ID, Webflow OAuth token, and SRI integrity hash are required to register Custom Code.");
+    if (!siteId.trim()) {
+      setErrorMessage("Webflow Site ID could not be detected. Open this app inside the Webflow Designer.");
       return;
     }
 
     setBusy(true);
     try {
-      const reg = await registerHostedWidgetScript({
+      const idToken = await window.webflow?.getIdToken?.().catch(() => null);
+      const result = await installWidgetOnWebflowSite({
         siteId,
-        accessToken,
-        integrityHash: integrityHash.trim(),
-      });
-      setRegisteredScriptId(reg.id);
-      await applySiteWidgetScript({
-        siteId,
-        accessToken,
-        scriptId: reg.id,
         agentPublicId: cleanAgentId,
-        version: reg.version,
+        idToken,
       });
+
+      if (!result.ok) {
+        if (result.code === "WEBFLOW_AUTH_REQUIRED" && result.authorizeUrl) {
+          const authUrl = new URL(result.authorizeUrl);
+          authUrl.searchParams.set("openerOrigin", window.location.origin);
+          window.open(authUrl.toString(), "madeagentic-webflow-oauth", "width=540,height=720");
+          setStatusMessage("Approve Webflow permissions in the popup to finish installing.");
+          return;
+        }
+        setErrorMessage(result.error);
+        await window.webflow?.notify?.({ type: "Error", message: result.error });
+        return;
+      }
+
       setConnectedAgentId(cleanAgentId);
-      setStatusMessage("Registered and applied widget script to footer Custom Code. Publish your Webflow site to go live.");
+      setStatusMessage("Installed in Webflow footer Custom Code. Click Publish in Webflow to go live.");
       await window.webflow?.notify?.({ type: "Success", message: "MadeAgentic widget installed. Publish site to go live." });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to install script via Webflow Custom Code API.";
+      const msg = err instanceof Error ? err.message : "Failed to install widget on Webflow site.";
       setErrorMessage(msg);
-      await window.webflow?.notify?.({ type: "Error", message: msg });
     } finally {
       setBusy(false);
     }
@@ -115,37 +233,53 @@ export function App() {
   const handleRemove = async () => {
     setErrorMessage(null);
     setStatusMessage(null);
-    if (!siteId.trim() || !accessToken.trim()) {
-      setErrorMessage("Site ID and Webflow OAuth token are required to remove Custom Code.");
+    if (!siteId.trim()) {
+      setErrorMessage("Webflow Site ID is missing.");
       return;
     }
 
     setBusy(true);
     try {
-      await removeSiteWidgetScript({
+      const idToken = await window.webflow?.getIdToken?.().catch(() => null);
+      const result = await removeWidgetFromWebflowSite({
         siteId,
-        accessToken,
-        scriptId: registeredScriptId,
+        idToken,
+        clearCredential: true,
       });
+      if (!result.ok) {
+        setErrorMessage(result.error);
+        return;
+      }
       setConnectedAgentId(null);
-      setStatusMessage("Removed MadeAgentic widget from footer Custom Code. Publish your Webflow site to update live.");
+      setStatusMessage("Removed MadeAgentic widget from Webflow footer Custom Code. Publish to update live.");
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "Failed to remove script via Webflow Custom Code API.");
+      setErrorMessage(err instanceof Error ? err.message : "Failed to remove widget from Webflow site.");
     } finally {
       setBusy(false);
     }
   };
 
-  const previewHref = connectedAgentId ? `${SITE_URL}/preview/${connectedAgentId}?ref=webflow` : null;
-  const claimHref = connectedAgentId ? `${SITE_URL}/signup?agentPublicId=${connectedAgentId}&ref=webflow` : null;
-  const dashboardHref = connectedAgentId ? `${SITE_URL}/dashboard?agent=${connectedAgentId}` : null;
+  const activeId = connectedAgentId || storedPreview?.publicId || null;
+  const previewHref =
+    storedPreview && storedPreview.publicId === activeId
+      ? storedPreview.previewUrl
+      : activeId
+        ? `${MADEAGENTIC_SITE_URL}/preview/${activeId}?ref=webflow`
+        : null;
+  const claimHref =
+    storedPreview && storedPreview.publicId === activeId
+      ? storedPreview.claimUrl
+      : activeId
+        ? `${MADEAGENTIC_SITE_URL}/signup?agentPublicId=${activeId}&ref=webflow`
+        : null;
+  const dashboardHref = activeId ? `${MADEAGENTIC_SITE_URL}/dashboard?agent=${activeId}` : null;
 
   return (
     <main className="ma-root">
       <header className="ma-header">
         <h1>MadeAgentic AI Receptionist</h1>
         <p className="ma-subtitle">
-          Zero-login website preview + Custom Code API installer for Webflow sites.
+          Zero-login website preview + 1-click Webflow Custom Code installer.
         </p>
       </header>
 
@@ -164,8 +298,7 @@ export function App() {
       <section className="ma-card">
         <h2>1. Build live preview (no login)</h2>
         <p className="ma-muted">
-          Test your Webflow AI receptionist before signing up, or call{" "}
-          <code>POST {SITE_URL}/api/agent-preview</code> with <code>ref: &quot;webflow&quot;</code>.
+          Create an AI receptionist from your public Webflow pages before signing up.
         </p>
         <div className="ma-field">
           <label htmlFor="wf-site-url">Published Webflow domain</label>
@@ -177,13 +310,13 @@ export function App() {
             onChange={(e) => setSiteUrlInput(e.target.value)}
           />
         </div>
-        <button type="button" className="ma-btn ma-btn-secondary" onClick={handleOpenPreviewBuilder}>
-          Build live preview (no login)
+        <button type="button" className="ma-btn ma-btn-secondary" onClick={handleOpenPreviewPopup}>
+          Create live preview (no login)
         </button>
       </section>
 
       <section className="ma-card">
-        <h2>2. Install via Webflow Custom Code API</h2>
+        <h2>2. Install on Webflow site</h2>
         <form onSubmit={(e) => void handleInstall(e)}>
           <div className="ma-field">
             <label htmlFor="wf-agent-id">Agent ID</label>
@@ -196,57 +329,25 @@ export function App() {
               autoComplete="off"
             />
           </div>
-          <div className="ma-field">
-            <label htmlFor="wf-site-id">Webflow Site ID</label>
-            <input
-              id="wf-site-id"
-              type="text"
-              placeholder="Auto-detected in Designer"
-              value={siteId}
-              onChange={(e) => setSiteId(e.target.value)}
-            />
-          </div>
-          <div className="ma-field">
-            <label htmlFor="wf-token">Webflow OAuth Token (custom_code:write)</label>
-            <input
-              id="wf-token"
-              type="password"
-              placeholder="OAuth access token"
-              value={accessToken}
-              onChange={(e) => setAccessToken(e.target.value)}
-              autoComplete="off"
-            />
-          </div>
-          <div className="ma-field">
-            <label htmlFor="wf-sri">Widget Script SRI Hash (sha384-...)</label>
-            <input
-              id="wf-sri"
-              type="text"
-              placeholder="sha384-..."
-              value={integrityHash}
-              onChange={(e) => setIntegrityHash(e.target.value)}
-              autoComplete="off"
-            />
-          </div>
           <button type="submit" className="ma-btn ma-btn-primary" disabled={busy}>
-            {busy ? "Applying..." : "Install in Webflow footer"}
+            {busy ? "Installing..." : connectedAgentId ? "Re-install in Webflow footer" : "Install on Webflow site"}
           </button>
         </form>
       </section>
 
-      {connectedAgentId ? (
+      {activeId ? (
         <section className="ma-card ma-card-active">
-          <h2>Connected agent</h2>
-          <p className="ma-code">{connectedAgentId}</p>
+          <h2>{connectedAgentId ? "Installed on Webflow" : "Preview ready"}</h2>
+          <p className="ma-code">{activeId}</p>
           <div className="ma-actions">
+            {claimHref ? (
+              <a className="ma-link-btn ma-link-btn-primary" href={claimHref} target="_blank" rel="noopener noreferrer">
+                Claim chatbot (30 days free)
+              </a>
+            ) : null}
             {previewHref ? (
               <a className="ma-link-btn" href={previewHref} target="_blank" rel="noopener noreferrer">
                 Test live preview
-              </a>
-            ) : null}
-            {claimHref ? (
-              <a className="ma-link-btn ma-link-btn-primary" href={claimHref} target="_blank" rel="noopener noreferrer">
-                Claim (30 days free)
               </a>
             ) : null}
             {dashboardHref ? (
@@ -254,26 +355,29 @@ export function App() {
                 Open Dashboard
               </a>
             ) : null}
-            <button type="button" className="ma-btn ma-btn-danger" disabled={busy} onClick={() => void handleRemove()}>
-              Remove from site (cleanup)
-            </button>
+            {connectedAgentId ? (
+              <button type="button" className="ma-btn ma-btn-danger" disabled={busy} onClick={() => void handleRemove()}>
+                Remove from site
+              </button>
+            ) : null}
           </div>
         </section>
       ) : null}
 
       <footer className="ma-footer">
         <p>
-          Required Webflow scopes: <code>sites:read</code>, <code>custom_code:read</code>, <code>custom_code:write</code>.
+          Uses Webflow Hybrid App OAuth (<code>authorized_user:read</code>, <code>sites:read</code>,{" "}
+          <code>custom_code:read</code>, <code>custom_code:write</code>).
         </p>
         <p>
           30-day free Core trial, then Free (up to 10 chats/month with MadeAgentic link, no phone) or Core ($99/agent/mo).
         </p>
         <p>
-          <a href={`${SITE_URL}/legal/privacy`} target="_blank" rel="noopener noreferrer">
+          <a href={`${MADEAGENTIC_SITE_URL}/legal/privacy`} target="_blank" rel="noopener noreferrer">
             Privacy Policy
           </a>
           {" · "}
-          <a href={`${SITE_URL}/legal/terms`} target="_blank" rel="noopener noreferrer">
+          <a href={`${MADEAGENTIC_SITE_URL}/legal/terms`} target="_blank" rel="noopener noreferrer">
             Terms
           </a>
         </p>

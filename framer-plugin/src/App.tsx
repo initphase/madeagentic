@@ -1,10 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { framer } from "framer-plugin";
 
 const AGENT_ID_RE = /^ag_[0-9a-f]{32}$/;
 const WIDGET_SCRIPT_SRC = "https://cdn.madeagentic.com/widget.js";
 const API_BASE_URL = "https://core.madeagentic.com";
 const SITE_URL = "https://madeagentic.com";
+
+interface StoredPreview {
+  publicId: string;
+  previewUrl: string;
+  claimUrl: string;
+}
 
 function extractInstalledAgentId(html: string | null | undefined): string | null {
   if (!html) return null;
@@ -29,38 +35,96 @@ function buildEmbedHtml(agentId: string): string {
   return `<script src="${WIDGET_SCRIPT_SRC}" async data-agent-id="${agentId}" data-api-base-url="${API_BASE_URL}"></script>`;
 }
 
+function storageKey(projectId: string): string {
+  return `madeagentic_framer_preview:${projectId}`;
+}
+
+function readStoredPreview(projectId: string): StoredPreview | null {
+  try {
+    const raw = window.localStorage.getItem(storageKey(projectId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredPreview>;
+    if (
+      typeof parsed.publicId === "string" &&
+      AGENT_ID_RE.test(parsed.publicId) &&
+      typeof parsed.claimUrl === "string" &&
+      parsed.claimUrl.startsWith(`${SITE_URL}/`)
+    ) {
+      return {
+        publicId: parsed.publicId,
+        previewUrl:
+          typeof parsed.previewUrl === "string" && parsed.previewUrl.startsWith(`${SITE_URL}/`)
+            ? parsed.previewUrl
+            : `${SITE_URL}/preview/${parsed.publicId}?ref=framer`,
+        claimUrl: parsed.claimUrl,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredPreview(projectId: string, value: StoredPreview | null): void {
+  try {
+    if (!value) {
+      window.localStorage.removeItem(storageKey(projectId));
+      return;
+    }
+    window.localStorage.setItem(storageKey(projectId), JSON.stringify(value));
+  } catch {
+    // Ignore storage errors in sandboxed contexts.
+  }
+}
+
 export function App() {
+  const [projectId, setProjectId] = useState("default");
   const [siteUrlInput, setSiteUrlInput] = useState("");
   const [agentIdInput, setAgentIdInput] = useState("");
   const [installedAgentId, setInstalledAgentId] = useState<string | null>(null);
+  const [storedPreview, setStoredPreview] = useState<StoredPreview | null>(null);
   const [canEditCode, setCanEditCode] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const canEditRef = useRef(canEditCode);
+  canEditRef.current = canEditCode;
+  const projectIdRef = useRef(projectId);
+  projectIdRef.current = projectId;
 
   useEffect(() => {
     void framer.showUI({
       position: "top right",
       width: 320,
-      height: 540,
+      height: 560,
     });
 
     let active = true;
     async function load() {
       try {
-        const [customCode, allowed] = await Promise.all([
+        const [customCode, allowed, publishInfo, projectInfo] = await Promise.all([
           framer.getCustomCode(),
           framer.isAllowedTo("setCustomCode"),
+          framer.getPublishInfo().catch(() => null),
+          framer.getProjectInfo().catch(() => null),
         ]);
         if (!active) return;
+
+        const pid = projectInfo?.id || "default";
+        setProjectId(pid);
+        setStoredPreview(readStoredPreview(pid));
+
+        const detectedUrl = publishInfo?.production?.url ?? publishInfo?.staging?.url ?? "";
+        if (detectedUrl) setSiteUrlInput(detectedUrl);
+
         const found = extractInstalledAgentId(customCode?.bodyEnd?.html);
         setInstalledAgentId(found);
         if (found) setAgentIdInput(found);
         setCanEditCode(allowed);
       } catch (err) {
         if (!active) return;
-        setErrorMessage(err instanceof Error ? err.message : "Could not read Framer site custom code.");
+        setErrorMessage(err instanceof Error ? err.message : "Could not read Framer site settings.");
       } finally {
         if (active) setLoading(false);
       }
@@ -72,16 +136,77 @@ export function App() {
     };
   }, []);
 
-  const handleOpenPreviewBuilder = () => {
+  useEffect(() => {
+    const onMessage = async (event: MessageEvent) => {
+      if (event.origin !== SITE_URL) return;
+      const data = event.data as {
+        type?: unknown;
+        public_id?: unknown;
+        preview_url?: unknown;
+        claim_url?: unknown;
+      } | null;
+      if (!data || data.type !== "madeagentic:preview-created") return;
+      if (typeof data.public_id !== "string" || !AGENT_ID_RE.test(data.public_id)) return;
+
+      const publicId = data.public_id;
+      const previewUrl =
+        typeof data.preview_url === "string" && data.preview_url.startsWith(`${SITE_URL}/`)
+          ? data.preview_url
+          : `${SITE_URL}/preview/${publicId}?ref=framer`;
+      const claimUrl =
+        typeof data.claim_url === "string" && data.claim_url.startsWith(`${SITE_URL}/`)
+          ? data.claim_url
+          : `${SITE_URL}/signup?agentPublicId=${publicId}&ref=framer`;
+
+      setAgentIdInput(publicId);
+      const nextPreview: StoredPreview = { publicId, previewUrl, claimUrl };
+      setStoredPreview(nextPreview);
+      writeStoredPreview(projectIdRef.current, nextPreview);
+
+      if (!canEditRef.current) {
+        setStatusMessage("Preview created. Paste the Agent ID once you have Custom Code permission.");
+        return;
+      }
+
+      setSaving(true);
+      setErrorMessage(null);
+      try {
+        await framer.setCustomCode({
+          html: buildEmbedHtml(publicId),
+          location: "bodyEnd",
+        });
+        setInstalledAgentId(publicId);
+        setStatusMessage("Live preview created and installed in Custom Code (bodyEnd). Publish your site to go live.");
+      } catch (err) {
+        setErrorMessage(err instanceof Error ? err.message : "Preview created, but saving Custom Code failed.");
+      } finally {
+        setSaving(false);
+      }
+    };
+
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
+  const handleOneClickConnect = () => {
     setErrorMessage(null);
+    setStatusMessage(null);
     const host = normalizeSiteHost(siteUrlInput);
     if (!host) {
-      setErrorMessage("Enter your published site domain (for example, mysite.com).");
+      setErrorMessage("Enter or publish your Framer domain first (for example, mysite.com).");
       return;
     }
-    const url = `${SITE_URL}/generate?ref=framer&domain=${encodeURIComponent(host)}&auto=1`;
-    window.open(url, "_blank", "noopener,noreferrer");
-    setStatusMessage("Builder opened in a new tab. After generating, paste your Agent ID (ag_...) below.");
+    const params = new URLSearchParams({
+      ref: "framer",
+      domain: host,
+      openerOrigin: window.location.origin,
+    });
+    window.open(
+      `${SITE_URL}/marketplace/connect?${params.toString()}`,
+      "madeagentic-framer-connect",
+      "width=480,height=680",
+    );
+    setStatusMessage("Complete the quick verification in the popup to create & auto-install your chatbot.");
   };
 
   const handleInstall = async (event: React.FormEvent) => {
@@ -139,9 +264,24 @@ export function App() {
     }
   };
 
+  const dismissClaimBanner = () => {
+    setStoredPreview(null);
+    writeStoredPreview(projectId, null);
+  };
+
   const activeId = installedAgentId;
-  const previewHref = activeId ? `${SITE_URL}/preview/${activeId}?ref=framer` : null;
-  const claimHref = activeId ? `${SITE_URL}/signup?agentPublicId=${activeId}&ref=framer` : null;
+  const previewHref =
+    storedPreview && storedPreview.publicId === activeId
+      ? storedPreview.previewUrl
+      : activeId
+        ? `${SITE_URL}/preview/${activeId}?ref=framer`
+        : null;
+  const claimHref =
+    storedPreview && storedPreview.publicId === activeId
+      ? storedPreview.claimUrl
+      : activeId
+        ? `${SITE_URL}/signup?agentPublicId=${activeId}&ref=framer`
+        : null;
   const dashboardHref = activeId ? `${SITE_URL}/dashboard?agent=${activeId}` : null;
 
   return (
@@ -172,12 +312,12 @@ export function App() {
       ) : null}
 
       <section className="ma-card">
-        <h2>1. Build live preview (no login)</h2>
+        <h2>1. 1-Click Preview &amp; Install (no login)</h2>
         <p className="ma-muted">
-          Enter your published Framer domain to build a live preview from your public pages.
+          Builds an AI receptionist from your published Framer pages and installs it directly into your site.
         </p>
         <div className="ma-field">
-          <label htmlFor="ma-site-url">Published website URL</label>
+          <label htmlFor="ma-site-url">Published Framer site URL</label>
           <input
             id="ma-site-url"
             type="text"
@@ -186,13 +326,56 @@ export function App() {
             onChange={(e) => setSiteUrlInput(e.target.value)}
           />
         </div>
-        <button type="button" className="ma-btn ma-btn-secondary" onClick={handleOpenPreviewBuilder}>
-          Build live preview (no login)
+        <button
+          type="button"
+          className="ma-btn ma-btn-primary"
+          disabled={loading || saving || !canEditCode}
+          onClick={handleOneClickConnect}
+        >
+          {saving ? "Installing..." : "Create live preview & install (no login)"}
         </button>
       </section>
 
+      {activeId ? (
+        <section className="ma-card ma-card-active">
+          <h2>Connected agent</h2>
+          <p className="ma-code">{activeId}</p>
+          <p className="ma-muted">Publish your Framer site to see the widget live.</p>
+          <div className="ma-actions">
+            {claimHref ? (
+              <a className="ma-link-btn ma-link-btn-primary" href={claimHref} target="_blank" rel="noopener noreferrer">
+                Claim chatbot (30 days free)
+              </a>
+            ) : null}
+            {previewHref ? (
+              <a className="ma-link-btn" href={previewHref} target="_blank" rel="noopener noreferrer">
+                Test live preview
+              </a>
+            ) : null}
+            {dashboardHref ? (
+              <a className="ma-link-btn" href={dashboardHref} target="_blank" rel="noopener noreferrer">
+                Open Dashboard
+              </a>
+            ) : null}
+            {storedPreview ? (
+              <button type="button" className="ma-btn ma-btn-ghost" onClick={dismissClaimBanner}>
+                I already claimed it — hide link
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="ma-btn ma-btn-danger"
+              disabled={saving || !canEditCode}
+              onClick={() => void handleRemove()}
+            >
+              Remove from site
+            </button>
+          </div>
+        </section>
+      ) : null}
+
       <section className="ma-card">
-        <h2>2. Install on Framer site</h2>
+        <h2>2. Or paste existing Agent ID</h2>
         <form onSubmit={(e) => void handleInstall(e)}>
           <div className="ma-field">
             <label htmlFor="ma-agent-id">Agent ID</label>
@@ -207,46 +390,13 @@ export function App() {
           </div>
           <button
             type="submit"
-            className="ma-btn ma-btn-primary"
+            className="ma-btn ma-btn-secondary"
             disabled={loading || saving || !canEditCode}
           >
-            {saving ? "Saving..." : installedAgentId ? "Update Agent ID" : "Install on Framer site"}
+            {saving ? "Saving..." : installedAgentId ? "Update Agent ID" : "Install Agent ID"}
           </button>
         </form>
       </section>
-
-      {activeId ? (
-        <section className="ma-card ma-card-active">
-          <h2>Connected agent</h2>
-          <p className="ma-code">{activeId}</p>
-          <p className="ma-muted">Publish your Framer site to see the widget live.</p>
-          <div className="ma-actions">
-            {previewHref ? (
-              <a className="ma-link-btn" href={previewHref} target="_blank" rel="noopener noreferrer">
-                Test live preview
-              </a>
-            ) : null}
-            {claimHref ? (
-              <a className="ma-link-btn ma-link-btn-primary" href={claimHref} target="_blank" rel="noopener noreferrer">
-                Claim (30 days free)
-              </a>
-            ) : null}
-            {dashboardHref ? (
-              <a className="ma-link-btn" href={dashboardHref} target="_blank" rel="noopener noreferrer">
-                Open Dashboard
-              </a>
-            ) : null}
-            <button
-              type="button"
-              className="ma-btn ma-btn-danger"
-              disabled={saving || !canEditCode}
-              onClick={() => void handleRemove()}
-            >
-              Remove from site
-            </button>
-          </div>
-        </section>
-      ) : null}
 
       <footer className="ma-footer">
         <p>
