@@ -13,7 +13,7 @@ export async function installWidgetOnWebflowSite(params: {
   const res = await fetch(`${MADEAGENTIC_SITE_URL}/api/webflow/install`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    credentials: "include",
+    credentials: "omit",
     body: JSON.stringify({
       siteId: params.siteId.trim(),
       agentPublicId: params.agentPublicId.trim(),
@@ -62,7 +62,7 @@ export async function removeWidgetFromWebflowSite(params: {
   const res = await fetch(`${MADEAGENTIC_SITE_URL}/api/webflow/install`, {
     method: "DELETE",
     headers: { "Content-Type": "application/json" },
-    credentials: "include",
+    credentials: "omit",
     body: JSON.stringify({
       siteId: params.siteId.trim(),
       ...(params.idToken ? { idToken: params.idToken } : {}),
