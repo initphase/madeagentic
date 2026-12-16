@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.madeagentic/mcp",
   "title": "MadeAgentic",
-  "description": "AI receptionist and website chatbot MCP server. Create a live chatbot from any public URL without an API key, or manage claimed agents and visitor conversations with a tenant Bearer key.",
+  "description": "AI receptionist and website chatbot MCP: create a live chatbot from any URL with no API key.",
   "version": "1.0.0",
   "websiteUrl": "https://madeagentic.com",
   "repository": {
