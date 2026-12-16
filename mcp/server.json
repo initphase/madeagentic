@@ -1,0 +1,27 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.madeagentic/mcp",
+  "title": "MadeAgentic",
+  "description": "AI receptionist and website chatbot MCP server. Create a live chatbot from any public URL without an API key, or manage claimed agents and visitor conversations with a tenant Bearer key.",
+  "version": "1.0.0",
+  "websiteUrl": "https://madeagentic.com",
+  "repository": {
+    "url": "https://github.com/initphase/madeagentic",
+    "source": "github",
+    "subfolder": "mcp"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.madeagentic.com/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Optional Bearer API key from Dashboard > Organization > API keys. Omit for unauthenticated create_website_chatbot and get_install_instructions; send a key for agent and conversation management.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
