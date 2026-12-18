@@ -18,7 +18,7 @@ Use the live production domain the site is published on (check config, deploy se
 ## 2. Create the chatbot in one call (no API key, no signup)
 
 ```bash
-curl -sS -X POST https://madeagentic.com/api/agent-preview \
+curl -sS -X POST https://madeagentic.com/api/previews \
   -H 'content-type: application/json' \
   -d '{"url": "https://example.com"}'
 ```

@@ -4,7 +4,7 @@ Tags: ai receptionist, ai chatbot, appointment booking, answering service, lead 
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -107,6 +107,9 @@ English, German, Spanish, French, Italian, Portuguese, Dutch, Japanese, Korean, 
 
 == Changelog ==
 
+= 1.2.1 =
+* Switches zero-login live preview creation to `POST https://madeagentic.com/api/previews`.
+
 = 1.2.0 =
 * Adds 1-click zero-login live preview creation (`POST https://madeagentic.com/api/agent-preview` with `ref=wp`), auto-filling the Agent ID and surfacing the private 30-day free trial claim link inside WordPress Settings.
 * Adds private claim-link dismissal and clean uninstall cleanup for temporary preview/claim options.
@@ -122,6 +125,9 @@ English, German, Spanish, French, Italian, Portuguese, Dutch, Japanese, Korean, 
 
 == Upgrade Notice ==
 
+= 1.2.1 =
+Uses the unified `/api/previews` endpoint for zero-login preview creation.
+
 = 1.2.0 =
 1-click zero-login live preview and claim flow inside WordPress Settings.
 
@@ -132,7 +138,7 @@ Faster 1-click preview launch from WordPress settings, dashboard shortcuts when 
 
 This plugin connects to MadeAgentic, a service operated by Initphase Pte. Ltd. (UEN 202615594C), 160 Robinson Road, #14-04 Singapore Business Federation Center, Singapore 068914.
 
-It loads the widget script from https://cdn.madeagentic.com/widget.js when a page is shown, and the widget talks to https://core.madeagentic.com. When an administrator clicks **Create live preview chatbot (no login)** in Settings, WordPress sends a POST request to `https://madeagentic.com/api/agent-preview` containing your site URL (`home_url()`) and the WordPress administrator email (used solely to prefill the signup form on the returned private claim URL).
+It loads the widget script from https://cdn.madeagentic.com/widget.js when a page is shown, and the widget talks to https://core.madeagentic.com. When an administrator clicks **Create live preview chatbot (no login)** in Settings, WordPress sends a POST request to `https://madeagentic.com/api/previews` containing your site URL (`home_url()`) and the WordPress administrator email (used solely to prefill the signup form on the returned private claim URL).
 
 What is sent:
 

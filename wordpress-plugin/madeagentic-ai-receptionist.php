@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MadeAgentic: AI Receptionist, Chatbot & Appointment Booking
  * Description: AI receptionist and website chatbot that answers 24/7, qualifies leads, and books Cal.com, Calendly, or Microsoft Bookings in chat and on phone calls.
- * Version: 1.2.0
+ * Version: 1.2.1
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: MadeAgentic
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'MADEAGENTIC_AI_RECEPTIONIST_VERSION', '1.2.0' );
+define( 'MADEAGENTIC_AI_RECEPTIONIST_VERSION', '1.2.1' );
 define( 'MADEAGENTIC_AI_RECEPTIONIST_AGENT_ID_OPTION', 'madeagentic_ai_receptionist_agent_id' );
 define( 'MADEAGENTIC_AI_RECEPTIONIST_EXCLUDED_OPTION', 'madeagentic_ai_receptionist_excluded_pages' );
 define( 'MADEAGENTIC_AI_RECEPTIONIST_CONNECTED_AT_OPTION', 'madeagentic_ai_receptionist_connected_at' );
@@ -189,7 +189,7 @@ function madeagentic_ai_receptionist_notice_key() {
 }
 
 /**
- * One-click zero-login preview builder via POST https://madeagentic.com/api/agent-preview.
+ * One-click zero-login preview builder via POST https://madeagentic.com/api/previews.
  */
 function madeagentic_ai_receptionist_create_preview() {
 	if ( ! current_user_can( 'manage_options' ) ) {
@@ -207,7 +207,7 @@ function madeagentic_ai_receptionist_create_preview() {
 	}
 
 	$response = wp_remote_post(
-		'https://madeagentic.com/api/agent-preview',
+		'https://madeagentic.com/api/previews',
 		array(
 			'timeout' => 45,
 			'headers' => array(
