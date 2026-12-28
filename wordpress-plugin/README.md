@@ -14,7 +14,7 @@ The plugin has no build step. Package the PHP files, `readme.txt`, and `LICENSE`
 ```sh
 rm -rf /tmp/wp-stage && mkdir -p /tmp/wp-stage/madeagentic-ai-receptionist
 cp madeagentic-ai-receptionist.php readme.txt uninstall.php LICENSE /tmp/wp-stage/madeagentic-ai-receptionist/
-(cd /tmp/wp-stage && zip -qr - madeagentic-ai-receptionist) > madeagentic-ai-receptionist-1.2.0.zip
+(cd /tmp/wp-stage && zip -qr - madeagentic-ai-receptionist) > madeagentic-ai-receptionist-1.2.2.zip
 ```
 
 ## Test locally
@@ -22,7 +22,21 @@ cp madeagentic-ai-receptionist.php readme.txt uninstall.php LICENSE /tmp/wp-stag
 On a fresh WordPress instance with WP-CLI and Plugin Check installed:
 
 ```sh
-wp plugin install madeagentic-ai-receptionist-1.2.0.zip --activate
+wp plugin install madeagentic-ai-receptionist-1.2.2.zip --activate
 wp option update madeagentic_ai_receptionist_agent_id ag_<32 hex>
 wp plugin check madeagentic-ai-receptionist
+```
+
+## Publish to WordPress.org SVN
+
+Only run with explicit approval. SVN username is `initphase`; credentials live in 1Password `Business` vault item `evcm5ukbhr5sjv3ryo2cyqx6gi`.
+
+```sh
+rm -rf /tmp/wp-svn
+svn co https://plugins.svn.wordpress.org/madeagentic-ai-receptionist /tmp/wp-svn
+cp madeagentic-ai-receptionist.php readme.txt uninstall.php LICENSE /tmp/wp-svn/trunk/
+svn cp /tmp/wp-svn/trunk /tmp/wp-svn/tags/1.2.2
+svn status /tmp/wp-svn
+svn diff /tmp/wp-svn/trunk
+svn ci /tmp/wp-svn --username initphase -m "Release 1.2.2: align pricing and warm transfer with canon"
 ```

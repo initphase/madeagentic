@@ -2,7 +2,7 @@
 
 Public developer tools, MCP server documentation, agent skills, and official marketplace plugins (WordPress, Framer, Webflow) for [MadeAgentic](https://madeagentic.com), the AI receptionist for websites and phone.
 
-MadeAgentic answers visitors 24/7 from your own pages in voice and text across 10 languages, asks qualifying questions, books directly into Cal.com, Calendly, or Microsoft Bookings inside the chat, and emails your team a summary of each conversation. On Core, the paid plan, the same agent answers phone calls on a local US, Canadian, or UK number (200 phone minutes a month) and can book into connected calendars aloud.
+MadeAgentic answers visitors 24/7 from your own pages in voice and text across 10 languages, asks qualifying questions, books directly into Cal.com, Calendly, Outlook Calendar, or Microsoft Bookings inside the chat, and sends your team a summary of each conversation. On Core ($99 per agent per month, 200 phone minutes/month) and Plus ($249 per agent per month, 500 phone minutes/month, contextual warm transfer to one team number), the same agent answers inbound phone calls on a local US, Canadian, or UK number and books into connected calendars aloud.
 
 ## Repository Layout
 
@@ -10,7 +10,7 @@ MadeAgentic answers visitors 24/7 from your own pages in voice and text across 1
 |---|---|---|
 | [`mcp/`](mcp/README.md) | Remote Streamable HTTP MCP server (`https://mcp.madeagentic.com/mcp`) and `server.json` manifest | MIT |
 | [`skills/`](skills/website-chatbot/SKILL.md) | Coding agent skills (`npx skills add initphase/madeagentic --skill website-chatbot`) | MIT |
-| [`wordpress-plugin/`](wordpress-plugin/README.md) | Official [MadeAgentic AI Receptionist](https://wordpress.org/plugins/madeagentic-ai-receptionist/) WordPress plugin (`v1.2.0` zero-login preview + claim loop) | GPLv2 or later |
+| [`wordpress-plugin/`](wordpress-plugin/README.md) | Official [MadeAgentic AI Receptionist](https://wordpress.org/plugins/madeagentic-ai-receptionist/) WordPress plugin (`v1.2.2` zero-login preview + claim loop) | GPLv2 or later |
 | [`framer-plugin/`](framer-plugin/README.md) | Framer Marketplace plugin (`framer.setCustomCode`, `?ref=framer`) | MIT |
 | [`webflow-app/`](webflow-app/README.md) | Webflow Designer Extension + Custom Code API v2 app (`?ref=webflow`) | MIT |
 
@@ -57,8 +57,10 @@ wp option update madeagentic_ai_receptionist_agent_id "ag_REPLACE_WITH_PUBLIC_ID
 ## Plans & Links
 
 - Every new agent starts with **30 days of Core free** on the website, no card required.
-- After 30 days, it stays on **Free** (up to 10 website chats a month, MadeAgentic link under the widget, no phone).
-- **Core**, the paid plan, is **$99 per agent per month** with no website chat limit (subject to fair use), the option to switch off the MadeAgentic link, and one local US, Canadian, or UK phone number with 200 phone minutes a month (no call transfers, texts, or voicemail on calls).
+- After 30 days, it stays on **Free** (up to 10 website chats/month with MadeAgentic link under the widget, no phone).
+- **Core**, the paid plan (**$99 per agent per month**): 100 real website chats/month (link removable), 1 US, Canadian, or UK local phone number, and 200 phone minutes/month (booking and callback).
+- **Plus ($249 per agent per month):** 250 real website chats/month, 500 phone minutes/month, contextual warm transfer to one team number, webhooks, and live APIs.
+- Phone calls do not send SMS/text messages, take voicemail, or make outbound calls. Warm transfer is Plus only, not Core.
 - 60-second demo: [madeagentic.com/watch](https://madeagentic.com/watch)
 - Pricing: [madeagentic.com/pricing](https://madeagentic.com/pricing)
 - Data processing terms: [madeagentic.com/legal/dpa](https://madeagentic.com/legal/dpa)
