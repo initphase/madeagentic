@@ -660,7 +660,7 @@ function madeagentic_ai_receptionist_settings_page() {
 				</select>
 			<?php endif; ?>
 
-			<h2><?php esc_html_e( 'Affiliate or partner slug (optional)', 'madeagentic-ai-receptionist' ); ?></h2>
+			<h2><?php esc_html_e( 'Approved affiliate or partner slug (optional)', 'madeagentic-ai-receptionist' ); ?></h2>
 			<p>
 				<input
 					type="text"
@@ -673,7 +673,7 @@ function madeagentic_ai_receptionist_settings_page() {
 				/>
 			</p>
 			<p class="description">
-				<?php esc_html_e( 'Optional. Credits a MadeAgentic affiliate when you create a preview.', 'madeagentic-ai-receptionist' ); ?>
+				<?php esc_html_e( 'Optional. Credits an approved MadeAgentic affiliate when you create a preview.', 'madeagentic-ai-receptionist' ); ?>
 			</p>
 
 			<?php submit_button(); ?>

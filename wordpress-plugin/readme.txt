@@ -51,7 +51,7 @@ Source code is maintained at https://github.com/initphase/madeagentic/tree/maste
 1. In WordPress, go to **Plugins > Add New**, search for **MadeAgentic**, install, and activate **MadeAgentic: AI Receptionist, Chatbot & Appointment Booking** (or upload the plugin zip). Activating a single plugin redirects straight to **Settings > AI Receptionist**.
 2. Click **Create live preview chatbot (no login)** to generate a live voice and text preview directly on your site (your WordPress admin email receives the one-time claim link when available), or paste an existing Agent ID (`ag_...`).
 3. Click **Claim your chatbot (30 days free)** to keep it in your MadeAgentic account (after 30 days it stays on Free for up to 10 website conversations/month with the MadeAgentic link, or upgrades to Core at $99/mo or Plus at $249/mo), connect **Google Calendar**, **Outlook Calendar**, **Microsoft Bookings**, **Cal.com**, or **Calendly**, and set qualifying questions.
-4. Optionally add an affiliate or partner slug if a builder referred your site, choose any pages to exclude under **Pages without the widget**, and click **Save Changes**.
+4. Optionally add an approved affiliate or partner slug if a builder referred your site, choose any pages to exclude under **Pages without the widget**, and click **Save Changes**.
 
 == Frequently Asked Questions ==
 
@@ -108,7 +108,7 @@ English, German, Spanish, French, Italian, Portuguese, Dutch, Japanese, Korean, 
 = 1.3.0 =
 * Adds single-plugin activation redirect straight to **Settings > AI Receptionist** without calling external APIs silently on activation (WP.org Guideline 7/10 compliant).
 * Adds a dismissible admin setup banner when no Agent ID is connected and promotes the non-gated 14-day honest review prompt to a once-only dismissible WordPress admin notice.
-* Adds optional affiliate or partner `via` slug support in **Settings > AI Receptionist** and forwards it with `admin_email` in the 1-click preview request payload.
+* Adds optional approved affiliate or partner `via` slug support in **Settings > AI Receptionist** and forwards it with `admin_email` in the 1-click preview request payload.
 * Updates `Tags`, description, and FAQs for `ai chatbot`, **Google Calendar + Google Meet**, **Google Drive**, and **SharePoint & OneDrive** sync, plus Google Chat summaries.
 * Adds WordPress Playground Live Preview blueprint (`assets/blueprints/blueprint.json`).
 
@@ -154,11 +154,11 @@ Faster 1-click preview launch from WordPress settings, dashboard shortcuts when 
 
 This plugin connects to MadeAgentic, a service operated by Initphase Pte. Ltd. (UEN 202615594C), 160 Robinson Road, #14-04 Singapore Business Federation Center, Singapore 068914.
 
-No external API request is sent when you activate the plugin. It loads the widget script from https://cdn.madeagentic.com/widget.js when a front-end page is shown (after an Agent ID is connected), and the widget talks to https://core.madeagentic.com. When an administrator clicks **Create live preview chatbot (no login)** in Settings, WordPress sends a POST request to `https://madeagentic.com/api/previews` containing your site URL (`home_url()`), the WordPress administrator email (used to email and prefill the one-time claim link), and an optional affiliate `via` slug if configured.
+No external API request is sent when you activate the plugin. It loads the widget script from https://cdn.madeagentic.com/widget.js when a front-end page is shown (after an Agent ID is connected), and the widget talks to https://core.madeagentic.com. When an administrator clicks **Create live preview chatbot (no login)** in Settings, WordPress sends a POST request to `https://madeagentic.com/api/previews` containing your site URL (`home_url()`), the WordPress administrator email (used to email and prefill the one-time claim link), and an optional approved affiliate `via` slug if configured.
 
 What is sent:
 
-* Your site URL, WordPress admin email, and optional affiliate `via` slug when an admin triggers zero-login preview creation.
+* Your site URL, WordPress admin email, and optional approved affiliate `via` slug when an admin triggers zero-login preview creation.
 * Your agent ID, which is public.
 * The address of the page the visitor is on.
 * What the visitor writes in the chat, and the voice audio of the conversation, to answer it.

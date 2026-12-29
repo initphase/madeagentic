@@ -30,7 +30,7 @@ Connect without an API key to run `create_website_chatbot` and `get_install_inst
 }
 ```
 
-Pass `ownerEmail` to email the one-time claim link directly to the site owner, and optional `via` to credit an affiliate account (30% recurring commission, `https://madeagentic.com/affiliates`). See [`mcp/README.md`](mcp/README.md) for authenticated tenant tools and discovery (`https://madeagentic.com/.well-known/mcp/server-card.json`).
+Pass `ownerEmail` to email the one-time claim link directly to the site owner, and optional `via` to credit an approved affiliate account (30% recurring commission, apply at `https://madeagentic.com/affiliates`). See [`mcp/README.md`](mcp/README.md) for authenticated tenant tools and discovery (`https://madeagentic.com/.well-known/mcp/server-card.json`).
 
 ### 2. Agent Skill (`website-chatbot`)
 
@@ -63,6 +63,6 @@ wp option update madeagentic_ai_receptionist_agent_id "ag_REPLACE_WITH_PUBLIC_ID
 - Phone calls are inbound-only: no SMS/text messages, no voicemail, and no outbound calls. Warm transfer is Plus only, not Core.
 - 60-second demo: [madeagentic.com/watch](https://madeagentic.com/watch)
 - Pricing: [madeagentic.com/pricing](https://madeagentic.com/pricing)
-- Affiliates (30% recurring): [madeagentic.com/affiliates](https://madeagentic.com/affiliates)
+- Affiliates (30% recurring, by approval): [madeagentic.com/affiliates](https://madeagentic.com/affiliates)
 - Data processing terms: [madeagentic.com/legal/dpa](https://madeagentic.com/legal/dpa)
 - `llms.txt`: [madeagentic.com/llms.txt](https://madeagentic.com/llms.txt)
