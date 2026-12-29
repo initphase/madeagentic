@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: MadeAgentic: AI Receptionist, Chatbot & Appointment Booking
- * Description: AI receptionist and website chatbot for 24/7 answers, lead qualification, and appointment booking (Cal.com, Calendly, Outlook, Microsoft Bookings).
- * Version: 1.2.2
+ * Description: AI receptionist and website chatbot for 24/7 answers, qualification, and booking (Google Calendar, Outlook, MS Bookings, Cal.com, Calendly).
+ * Version: 1.3.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: MadeAgentic
@@ -16,14 +16,90 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'MADEAGENTIC_AI_RECEPTIONIST_VERSION', '1.2.2' );
+define( 'MADEAGENTIC_AI_RECEPTIONIST_VERSION', '1.3.0' );
 define( 'MADEAGENTIC_AI_RECEPTIONIST_AGENT_ID_OPTION', 'madeagentic_ai_receptionist_agent_id' );
 define( 'MADEAGENTIC_AI_RECEPTIONIST_EXCLUDED_OPTION', 'madeagentic_ai_receptionist_excluded_pages' );
 define( 'MADEAGENTIC_AI_RECEPTIONIST_CONNECTED_AT_OPTION', 'madeagentic_ai_receptionist_connected_at' );
 define( 'MADEAGENTIC_AI_RECEPTIONIST_REVIEW_DISMISSED_OPTION', 'madeagentic_ai_receptionist_review_dismissed' );
+define( 'MADEAGENTIC_AI_RECEPTIONIST_SETUP_DISMISSED_OPTION', 'madeagentic_ai_receptionist_setup_dismissed' );
 define( 'MADEAGENTIC_AI_RECEPTIONIST_PREVIEW_URL_OPTION', 'madeagentic_ai_receptionist_preview_url' );
 define( 'MADEAGENTIC_AI_RECEPTIONIST_CLAIM_URL_OPTION', 'madeagentic_ai_receptionist_claim_url' );
+define( 'MADEAGENTIC_AI_RECEPTIONIST_VIA_OPTION', 'madeagentic_ai_receptionist_via' );
+define( 'MADEAGENTIC_AI_RECEPTIONIST_ACTIVATION_TRANSIENT', 'madeagentic_activation_redirect' );
 define( 'MADEAGENTIC_AI_RECEPTIONIST_WIDGET_HANDLE', 'madeagentic-ai-receptionist' );
+
+/**
+ * Set a short redirect transient on single-plugin activation.
+ * Never calls external APIs during activation (WP.org Guideline 7/10).
+ *
+ * @param bool $network_wide Whether activated network-wide.
+ */
+function madeagentic_ai_receptionist_on_activate( $network_wide = false ) {
+	if (
+		$network_wide
+		|| is_network_admin()
+		|| isset( $_GET['activate-multi'] )
+		|| ( defined( 'WP_CLI' ) && WP_CLI )
+		|| wp_doing_ajax()
+		|| wp_doing_cron()
+	) {
+		return;
+	}
+	set_transient( MADEAGENTIC_AI_RECEPTIONIST_ACTIVATION_TRANSIENT, 1, 60 );
+}
+register_activation_hook( __FILE__, 'madeagentic_ai_receptionist_on_activate' );
+
+/**
+ * Redirect single-plugin activations straight to the settings screen.
+ */
+function madeagentic_ai_receptionist_maybe_activation_redirect() {
+	if ( ! get_transient( MADEAGENTIC_AI_RECEPTIONIST_ACTIVATION_TRANSIENT ) ) {
+		return;
+	}
+	delete_transient( MADEAGENTIC_AI_RECEPTIONIST_ACTIVATION_TRANSIENT );
+
+	if (
+		is_network_admin()
+		|| isset( $_GET['activate-multi'] )
+		|| wp_doing_ajax()
+		|| wp_doing_cron()
+		|| ( defined( 'WP_CLI' ) && WP_CLI )
+		|| ! current_user_can( 'manage_options' )
+	) {
+		return;
+	}
+	if ( isset( $_GET['page'] ) && 'madeagentic-ai-receptionist' === $_GET['page'] ) {
+		return;
+	}
+
+	wp_safe_redirect( admin_url( 'options-general.php?page=madeagentic-ai-receptionist' ) );
+	exit;
+}
+add_action( 'admin_init', 'madeagentic_ai_receptionist_maybe_activation_redirect', 5 );
+
+/**
+ * Affiliate or partner slugs match [a-z0-9][a-z0-9_-]{0,63}.
+ *
+ * @param string $via Candidate slug.
+ * @return bool
+ */
+function madeagentic_ai_receptionist_is_valid_via( $via ) {
+	return (bool) preg_match( '/^[a-z0-9][a-z0-9_-]{0,63}$/', (string) $via );
+}
+
+/**
+ * Configured optional affiliate or partner slug, or an empty string.
+ *
+ * @return string
+ */
+function madeagentic_ai_receptionist_via() {
+	$via = (string) get_option( MADEAGENTIC_AI_RECEPTIONIST_VIA_OPTION, '' );
+	if ( '' === $via && defined( 'MADEAGENTIC_AI_RECEPTIONIST_VIA' ) ) {
+		$via = (string) MADEAGENTIC_AI_RECEPTIONIST_VIA;
+	}
+	$via = trim( strtolower( (string) apply_filters( 'madeagentic_ai_receptionist_via', $via ) ) );
+	return madeagentic_ai_receptionist_is_valid_via( $via ) ? $via : '';
+}
 
 /**
  * Agent public ids look like ag_ followed by 32 hex characters.
@@ -102,6 +178,31 @@ function madeagentic_ai_receptionist_sanitize_excluded_pages( $value ) {
 }
 
 /**
+ * Validate the optional affiliate or partner slug.
+ *
+ * @param mixed $value Submitted value.
+ * @return string
+ */
+function madeagentic_ai_receptionist_sanitize_via( $value ) {
+	$value    = trim( strtolower( (string) $value ) );
+	$previous = (string) get_option( MADEAGENTIC_AI_RECEPTIONIST_VIA_OPTION, '' );
+
+	if ( '' === $value ) {
+		return '';
+	}
+	if ( madeagentic_ai_receptionist_is_valid_via( $value ) ) {
+		return $value;
+	}
+
+	add_settings_error(
+		MADEAGENTIC_AI_RECEPTIONIST_VIA_OPTION,
+		'madeagentic_ai_receptionist_invalid_via',
+		__( 'Affiliate slug may contain only lowercase letters, numbers, hyphens, and underscores (up to 64 characters).', 'madeagentic-ai-receptionist' )
+	);
+	return $previous;
+}
+
+/**
  * Settings, saved through the WordPress settings API.
  */
 function madeagentic_ai_receptionist_register_settings() {
@@ -121,6 +222,15 @@ function madeagentic_ai_receptionist_register_settings() {
 			'type'              => 'array',
 			'default'           => array(),
 			'sanitize_callback' => 'madeagentic_ai_receptionist_sanitize_excluded_pages',
+		)
+	);
+	register_setting(
+		'madeagentic_ai_receptionist',
+		MADEAGENTIC_AI_RECEPTIONIST_VIA_OPTION,
+		array(
+			'type'              => 'string',
+			'default'           => '',
+			'sanitize_callback' => 'madeagentic_ai_receptionist_sanitize_via',
 		)
 	);
 }
@@ -149,7 +259,22 @@ function madeagentic_ai_receptionist_should_show_review_notice() {
 }
 
 /**
- * Permanently dismiss the 14-day review notice on the plugin settings page.
+ * Permanently dismiss the setup reminder banner.
+ */
+function madeagentic_ai_receptionist_dismiss_setup() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( '', '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( 'madeagentic_ai_receptionist_dismiss_setup' );
+	update_option( MADEAGENTIC_AI_RECEPTIONIST_SETUP_DISMISSED_OPTION, 1, false );
+	$redirect = wp_get_referer() ? wp_get_referer() : admin_url( 'plugins.php' );
+	wp_safe_redirect( $redirect );
+	exit;
+}
+add_action( 'admin_post_madeagentic_ai_receptionist_dismiss_setup', 'madeagentic_ai_receptionist_dismiss_setup' );
+
+/**
+ * Permanently dismiss the 14-day review notice.
  */
 function madeagentic_ai_receptionist_dismiss_review() {
 	if ( ! current_user_can( 'manage_options' ) ) {
@@ -157,10 +282,73 @@ function madeagentic_ai_receptionist_dismiss_review() {
 	}
 	check_admin_referer( 'madeagentic_ai_receptionist_dismiss_review' );
 	update_option( MADEAGENTIC_AI_RECEPTIONIST_REVIEW_DISMISSED_OPTION, 1, false );
-	wp_safe_redirect( admin_url( 'options-general.php?page=madeagentic-ai-receptionist' ) );
+	$redirect = wp_get_referer() ? wp_get_referer() : admin_url( 'options-general.php?page=madeagentic-ai-receptionist' );
+	wp_safe_redirect( $redirect );
 	exit;
 }
 add_action( 'admin_post_madeagentic_ai_receptionist_dismiss_review', 'madeagentic_ai_receptionist_dismiss_review' );
+
+/**
+ * Dismissible setup banner (when disconnected) and 14-day honest review notice (when connected).
+ */
+function madeagentic_ai_receptionist_admin_notices() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+
+	$screen    = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+	$screen_id = $screen ? (string) $screen->id : '';
+
+	if (
+		'' === madeagentic_ai_receptionist_agent_id()
+		&& 'settings_page_madeagentic-ai-receptionist' !== $screen_id
+		&& ! get_option( MADEAGENTIC_AI_RECEPTIONIST_SETUP_DISMISSED_OPTION, false )
+	) {
+		$settings_url = admin_url( 'options-general.php?page=madeagentic-ai-receptionist' );
+		?>
+		<div class="notice notice-info" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 12px;">
+			<p style="margin: 0;">
+				<a href="<?php echo esc_url( $settings_url ); ?>">
+					<?php esc_html_e( 'Finish setting up MadeAgentic AI Receptionist: generate a 1-click preview from your WordPress pages ->', 'madeagentic-ai-receptionist' ); ?>
+				</a>
+			</p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin: 0;">
+				<input type="hidden" name="action" value="madeagentic_ai_receptionist_dismiss_setup" />
+				<?php wp_nonce_field( 'madeagentic_ai_receptionist_dismiss_setup' ); ?>
+				<button type="submit" class="button-link"><?php esc_html_e( 'Dismiss', 'madeagentic-ai-receptionist' ); ?></button>
+			</form>
+		</div>
+		<?php
+		return;
+	}
+
+	if (
+		madeagentic_ai_receptionist_should_show_review_notice()
+		&& in_array( $screen_id, array( 'dashboard', 'plugins', 'settings_page_madeagentic-ai-receptionist' ), true )
+	) {
+		?>
+		<div class="notice notice-info" style="padding: 12px 14px;">
+			<p style="margin: 0 0 8px;">
+				<?php esc_html_e( 'MadeAgentic has been connected for 2 weeks. Running smoothly? Leave an honest review on WordPress.org, or open a support thread if anything feels rough.', 'madeagentic-ai-receptionist' ); ?>
+			</p>
+			<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+				<a class="button button-secondary" href="<?php echo esc_url( 'https://wordpress.org/support/plugin/madeagentic-ai-receptionist/reviews/#new-post' ); ?>" target="_blank" rel="noopener noreferrer">
+					<?php esc_html_e( 'Leave a review', 'madeagentic-ai-receptionist' ); ?>
+				</a>
+				<a href="<?php echo esc_url( 'https://wordpress.org/support/plugin/madeagentic-ai-receptionist/' ); ?>" target="_blank" rel="noopener noreferrer">
+					<?php esc_html_e( 'Open support', 'madeagentic-ai-receptionist' ); ?>
+				</a>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display: inline; margin: 0;">
+					<input type="hidden" name="action" value="madeagentic_ai_receptionist_dismiss_review" />
+					<?php wp_nonce_field( 'madeagentic_ai_receptionist_dismiss_review' ); ?>
+					<button type="submit" class="button-link"><?php esc_html_e( 'Dismiss', 'madeagentic-ai-receptionist' ); ?></button>
+				</form>
+			</div>
+		</div>
+		<?php
+	}
+}
+add_action( 'admin_notices', 'madeagentic_ai_receptionist_admin_notices' );
 
 /**
  * Validate that a returned preview or claim URL belongs to https://madeagentic.com/.
@@ -204,6 +392,10 @@ function madeagentic_ai_receptionist_create_preview() {
 	$admin_email = trim( (string) get_option( 'admin_email', '' ) );
 	if ( '' !== $admin_email && is_email( $admin_email ) ) {
 		$payload['email'] = $admin_email;
+	}
+	$via = madeagentic_ai_receptionist_via();
+	if ( '' !== $via ) {
+		$payload['via'] = $via;
 	}
 
 	$response = wp_remote_post(
@@ -259,7 +451,7 @@ function madeagentic_ai_receptionist_create_preview() {
 			madeagentic_ai_receptionist_notice_key(),
 			array(
 				'type'    => 'success',
-				'message' => __( 'Live preview chatbot created and enabled on this site. Use the claim link below to keep it on a 30-day free trial.', 'madeagentic-ai-receptionist' ),
+				'message' => __( 'Live preview chatbot created and enabled on this site. Check your WordPress admin email or use the claim link below to keep it on a 30-day free trial.', 'madeagentic-ai-receptionist' ),
 			),
 			120
 		);
@@ -332,15 +524,17 @@ function madeagentic_ai_receptionist_settings_page() {
 	}
 
 	$agent_id    = (string) get_option( MADEAGENTIC_AI_RECEPTIONIST_AGENT_ID_OPTION, '' );
+	$via         = madeagentic_ai_receptionist_via();
 	$site_url    = home_url( '/' );
-	$build_url   = add_query_arg(
-		array(
-			'ref'    => 'wp',
-			'domain' => (string) wp_parse_url( $site_url, PHP_URL_HOST ),
-			'auto'   => '1',
-		),
-		'https://madeagentic.com/generate'
+	$build_args  = array(
+		'ref'    => 'wp',
+		'domain' => (string) wp_parse_url( $site_url, PHP_URL_HOST ),
+		'auto'   => '1',
 	);
+	if ( '' !== $via ) {
+		$build_args['via'] = $via;
+	}
+	$build_url   = add_query_arg( $build_args, 'https://madeagentic.com/generate' );
 	$pages       = get_pages( array( 'sort_column' => 'post_title' ) );
 	$excluded    = madeagentic_ai_receptionist_excluded_pages();
 	$agent_ok    = madeagentic_ai_receptionist_is_valid_agent_id( $agent_id );
@@ -377,7 +571,7 @@ function madeagentic_ai_receptionist_settings_page() {
 	?>
 	<div class="wrap">
 		<h1><?php esc_html_e( 'AI Receptionist', 'madeagentic-ai-receptionist' ); ?></h1>
-		<p><?php esc_html_e( 'Put your MadeAgentic website chatbot on this site. It answers visitors, qualifies enquiries, and books Cal.com, Calendly, or Microsoft Bookings calls.', 'madeagentic-ai-receptionist' ); ?></p>
+		<p><?php esc_html_e( 'Put your MadeAgentic website chatbot on this site. It answers visitors, qualifies enquiries, and books Google Calendar, Outlook Calendar, Microsoft Bookings, Cal.com, or Calendly calls.', 'madeagentic-ai-receptionist' ); ?></p>
 
 		<?php if ( is_array( $notice ) && ! empty( $notice['message'] ) ) : ?>
 			<div class="notice <?php echo ( isset( $notice['type'] ) && 'success' === $notice['type'] ) ? 'notice-success' : 'notice-error'; ?> is-dismissible">
@@ -388,8 +582,8 @@ function madeagentic_ai_receptionist_settings_page() {
 		<?php if ( '' !== $claim_url ) : ?>
 			<div class="notice notice-warning inline" style="margin: 16px 0; padding: 12px 14px;">
 				<p style="margin: 0 0 8px;">
-					<strong><?php esc_html_e( 'Preview ready — claim your chatbot (30 days free, no card).', 'madeagentic-ai-receptionist' ); ?></strong>
-					<?php esc_html_e( 'This private claim link belongs to the site owner. After 30 days it stays on Free (10 chats/month with MadeAgentic link, no phone) or upgrades to Core ($99/mo).', 'madeagentic-ai-receptionist' ); ?>
+					<strong><?php esc_html_e( 'Preview ready: claim your chatbot (30 days free, no card).', 'madeagentic-ai-receptionist' ); ?></strong>
+					<?php esc_html_e( 'This one-time claim link belongs to the site owner (also sent to your WordPress admin email when available). After 30 days it stays on Free (10 website conversations/month with MadeAgentic link, no phone) or upgrades to Core ($99/mo) or Plus ($249/mo).', 'madeagentic-ai-receptionist' ); ?>
 				</p>
 				<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
 					<a class="button button-primary" href="<?php echo esc_url( $claim_url ); ?>" target="_blank" rel="noopener noreferrer">
@@ -403,7 +597,7 @@ function madeagentic_ai_receptionist_settings_page() {
 					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display: inline; margin: 0;">
 						<input type="hidden" name="action" value="madeagentic_ai_receptionist_dismiss_claim" />
 						<?php wp_nonce_field( 'madeagentic_ai_receptionist_dismiss_claim' ); ?>
-						<button type="submit" class="button-link"><?php esc_html_e( 'I already claimed it — hide link', 'madeagentic-ai-receptionist' ); ?></button>
+						<button type="submit" class="button-link"><?php esc_html_e( 'I already claimed it (hide link)', 'madeagentic-ai-receptionist' ); ?></button>
 					</form>
 				</div>
 			</div>
@@ -466,6 +660,22 @@ function madeagentic_ai_receptionist_settings_page() {
 				</select>
 			<?php endif; ?>
 
+			<h2><?php esc_html_e( 'Affiliate or partner slug (optional)', 'madeagentic-ai-receptionist' ); ?></h2>
+			<p>
+				<input
+					type="text"
+					class="regular-text code"
+					id="madeagentic-ai-receptionist-via"
+					name="<?php echo esc_attr( MADEAGENTIC_AI_RECEPTIONIST_VIA_OPTION ); ?>"
+					value="<?php echo esc_attr( $via ); ?>"
+					placeholder="your-slug"
+					autocomplete="off"
+				/>
+			</p>
+			<p class="description">
+				<?php esc_html_e( 'Optional. Credits a MadeAgentic affiliate when you create a preview.', 'madeagentic-ai-receptionist' ); ?>
+			</p>
+
 			<?php submit_button(); ?>
 		</form>
 
@@ -481,33 +691,12 @@ function madeagentic_ai_receptionist_settings_page() {
 			</p>
 			<p>
 				<a class="button" href="<?php echo esc_url( $integrations_url ); ?>" target="_blank" rel="noopener noreferrer">
-					<?php esc_html_e( 'Connect Cal.com, Calendly, or Microsoft Bookings', 'madeagentic-ai-receptionist' ); ?>
+					<?php esc_html_e( 'Connect Google Calendar, Outlook, Cal.com, or Calendly', 'madeagentic-ai-receptionist' ); ?>
 				</a>
 				<a class="button" href="<?php echo esc_url( $billing_url ); ?>" target="_blank" rel="noopener noreferrer">
 					<?php esc_html_e( 'Add a phone number on Core ($99/mo)', 'madeagentic-ai-receptionist' ); ?>
 				</a>
 			</p>
-		<?php endif; ?>
-
-		<?php if ( madeagentic_ai_receptionist_should_show_review_notice() ) : ?>
-			<div class="notice notice-info inline" style="margin-top: 16px; padding: 12px 14px;">
-				<p style="margin: 0 0 8px;">
-					<?php esc_html_e( 'MadeAgentic has been connected for 2 weeks. Running smoothly? Leave an honest review on WordPress.org, or open a support thread if anything feels rough.', 'madeagentic-ai-receptionist' ); ?>
-				</p>
-				<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-					<a class="button button-secondary" href="<?php echo esc_url( 'https://wordpress.org/support/plugin/madeagentic-ai-receptionist/reviews/#new-post' ); ?>" target="_blank" rel="noopener noreferrer">
-						<?php esc_html_e( 'Leave a review', 'madeagentic-ai-receptionist' ); ?>
-					</a>
-					<a href="<?php echo esc_url( 'https://wordpress.org/support/plugin/madeagentic-ai-receptionist/' ); ?>" target="_blank" rel="noopener noreferrer">
-						<?php esc_html_e( 'Open support', 'madeagentic-ai-receptionist' ); ?>
-					</a>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display: inline; margin: 0;">
-						<input type="hidden" name="action" value="madeagentic_ai_receptionist_dismiss_review" />
-						<?php wp_nonce_field( 'madeagentic_ai_receptionist_dismiss_review' ); ?>
-						<button type="submit" class="button-link"><?php esc_html_e( 'Dismiss', 'madeagentic-ai-receptionist' ); ?></button>
-					</form>
-				</div>
-			</div>
 		<?php endif; ?>
 	</div>
 	<?php

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { framer } from "framer-plugin";
 
 const AGENT_ID_RE = /^ag_[0-9a-f]{32}$/;
+const EMAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 const WIDGET_SCRIPT_SRC = "https://cdn.madeagentic.com/widget.js";
 const API_BASE_URL = "https://core.madeagentic.com";
 const SITE_URL = "https://madeagentic.com";
@@ -80,6 +81,7 @@ function writeStoredPreview(projectId: string, value: StoredPreview | null): voi
 export function App() {
   const [projectId, setProjectId] = useState("default");
   const [siteUrlInput, setSiteUrlInput] = useState("");
+  const [emailInput, setEmailInput] = useState("");
   const [agentIdInput, setAgentIdInput] = useState("");
   const [installedAgentId, setInstalledAgentId] = useState<string | null>(null);
   const [storedPreview, setStoredPreview] = useState<StoredPreview | null>(null);
@@ -196,17 +198,25 @@ export function App() {
       setErrorMessage("Enter or publish your Framer domain first (for example, mysite.com).");
       return;
     }
+    const email = emailInput.trim();
+    if (email && !EMAIL_RE.test(email)) {
+      setErrorMessage("Enter a valid work email address or leave the field blank.");
+      return;
+    }
     const params = new URLSearchParams({
       ref: "framer",
       domain: host,
       openerOrigin: window.location.origin,
     });
+    if (email) {
+      params.set("email", email);
+    }
     window.open(
       `${SITE_URL}/marketplace/connect?${params.toString()}`,
       "madeagentic-framer-connect",
       "width=480,height=680",
     );
-    setStatusMessage("Complete the quick verification in the popup to create & auto-install your chatbot.");
+    setStatusMessage("Complete the quick verification in the popup to create and auto-install your chatbot.");
   };
 
   const handleInstall = async (event: React.FormEvent) => {
@@ -289,7 +299,7 @@ export function App() {
       <header className="ma-header">
         <h1>MadeAgentic AI Receptionist</h1>
         <p className="ma-subtitle">
-          Voice &amp; text website agent that qualifies leads and books Cal.com, Calendly, or Microsoft Bookings.
+          Voice and text website agent that qualifies leads and books Google Calendar, Outlook, Microsoft Bookings, Cal.com, or Calendly.
         </p>
       </header>
 
@@ -326,6 +336,17 @@ export function App() {
             onChange={(e) => setSiteUrlInput(e.target.value)}
           />
         </div>
+        <div className="ma-field">
+          <label htmlFor="ma-email">Work email (optional, receives your claim link)</label>
+          <input
+            id="ma-email"
+            type="email"
+            placeholder="you@yoursite.com"
+            value={emailInput}
+            onChange={(e) => setEmailInput(e.target.value)}
+            autoComplete="email"
+          />
+        </div>
         <button
           type="button"
           className="ma-btn ma-btn-primary"
@@ -359,7 +380,7 @@ export function App() {
             ) : null}
             {storedPreview ? (
               <button type="button" className="ma-btn ma-btn-ghost" onClick={dismissClaimBanner}>
-                I already claimed it — hide link
+                I already claimed it (hide link)
               </button>
             ) : null}
             <button
@@ -404,7 +425,7 @@ export function App() {
           <code>core.madeagentic.com</code> when visitors chat.
         </p>
         <p>
-          30-day free Core trial, then Free (up to 10 chats/month with MadeAgentic link, no phone) or Core ($99/agent/mo).
+          30-day free Core website trial (no card), then Free ($0, up to 10 website chats/month with MadeAgentic link, no phone), Core ($99/agent/mo), or Plus ($249/agent/mo).
         </p>
         <p>
           <a href={`${SITE_URL}/legal/privacy`} target="_blank" rel="noopener noreferrer">

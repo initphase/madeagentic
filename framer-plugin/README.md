@@ -1,4 +1,4 @@
-# MadeAgentic AI Receptionist & Chatbot - Framer Plugin
+# MadeAgentic AI Receptionist & Chatbot: Framer Plugin
 
 Official Framer plugin for [MadeAgentic](https://madeagentic.com), the AI receptionist and website chatbot for websites and phone. Builds a zero-login live preview from your public site (`?ref=framer`) and installs the MadeAgentic widget script into Framer Custom Code (`bodyEnd`) using `framer.setCustomCode()`.
 
@@ -24,4 +24,8 @@ npm run pack
 
 - **Title:** `MadeAgentic AI Receptionist & Chatbot`
 - **Tagline:** `AI receptionist and website chatbot that answers 24/7, qualifies leads, and books calls directly on your Framer site.`
-- **Description:** `Add a live AI receptionist and website chatbot to your Framer site in minutes. MadeAgentic reads your published pages, answers visitors in text and voice across 10 languages, asks qualifying questions, books directly into Cal.com, Calendly, Outlook Calendar, or Microsoft Bookings, and emails your team a summary after every conversation.`
+- **Description:** `Add a live AI receptionist and website chatbot to your Framer site in minutes. MadeAgentic reads your published pages, answers visitors in text and voice across 10 languages, asks qualifying questions, books directly into Google Calendar (with Google Meet), Outlook Calendar, Microsoft Bookings, Cal.com, or Calendly, and emails your team a summary after every conversation.`
+
+## Framer Code Component (`Chatbot Components` Shelf)
+
+See [`framer-component/README.md`](framer-component/README.md) for the standalone `MadeAgenticWidget.tsx` Framer Code Component ready to publish in Framer's **Chatbot Components** category alongside this plugin.

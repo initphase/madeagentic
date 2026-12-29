@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   MADEAGENTIC_SITE_URL,
   installWidgetOnWebflowSite,
@@ -85,10 +85,94 @@ export function App() {
   const [connectedAgentId, setConnectedAgentId] = useState<string | null>(null);
   const [storedPreview, setStoredPreview] = useState<StoredWebflowPreview | null>(null);
   const [busy, setBusy] = useState(false);
+  const [installFailed, setInstallFailed] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const siteIdRef = useRef(siteId);
   siteIdRef.current = siteId;
+  const installingRef = useRef(false);
+
+  const runInstall = useCallback(async (targetAgentId: string, targetSiteId: string, source: "auto" | "manual") => {
+    const cleanAgentId = targetAgentId.trim();
+    if (!AGENT_ID_RE.test(cleanAgentId)) {
+      setInstallFailed(true);
+      setErrorMessage("Enter a valid Agent ID starting with ag_ followed by 32 hex characters.");
+      return;
+    }
+
+    if (installingRef.current) return;
+    installingRef.current = true;
+    setBusy(true);
+    setErrorMessage(null);
+    setInstallFailed(false);
+    setStatusMessage(
+      source === "auto"
+        ? "Preview created. Installing widget in Webflow footer..."
+        : "Installing widget in Webflow footer...",
+    );
+
+    try {
+      let cleanSiteId = targetSiteId.trim();
+      if (!cleanSiteId) {
+        const info = await window.webflow?.getSiteInfo?.().catch(() => null);
+        if (info?.siteId) {
+          cleanSiteId = info.siteId.trim();
+          setSiteId(cleanSiteId);
+        }
+      }
+      if (!cleanSiteId) {
+        setInstallFailed(true);
+        setStatusMessage(null);
+        setErrorMessage(
+          "Preview created, but Webflow Site ID could not be detected. Open this app inside the Webflow Designer and click Retry install.",
+        );
+        return;
+      }
+
+      const idToken = await window.webflow?.getIdToken?.().catch(() => null);
+      const result = await installWidgetOnWebflowSite({
+        siteId: cleanSiteId,
+        agentPublicId: cleanAgentId,
+        idToken,
+      });
+
+      if (!result.ok) {
+        if (result.code === "WEBFLOW_AUTH_REQUIRED" && result.authorizeUrl) {
+          const authUrl = new URL(result.authorizeUrl);
+          authUrl.searchParams.set("openerOrigin", window.location.origin);
+          const popup = window.open(authUrl.toString(), "madeagentic-webflow-oauth", "width=540,height=720");
+          if (!popup) {
+            setInstallFailed(true);
+            setStatusMessage(null);
+            setErrorMessage(
+              "Your browser blocked the Webflow authorization popup. Click Retry install below to authorize and install.",
+            );
+            return;
+          }
+          setStatusMessage("Approve Webflow permissions in the popup to finish installing.");
+          return;
+        }
+        setInstallFailed(true);
+        setStatusMessage(null);
+        setErrorMessage(result.error);
+        await window.webflow?.notify?.({ type: "Error", message: result.error });
+        return;
+      }
+
+      setConnectedAgentId(cleanAgentId);
+      setInstallFailed(false);
+      setStatusMessage("Installed in Webflow footer Custom Code. Click Publish in Webflow to go live.");
+      await window.webflow?.notify?.({ type: "Success", message: "MadeAgentic widget installed. Publish site to go live." });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to install widget on Webflow site.";
+      setInstallFailed(true);
+      setStatusMessage(null);
+      setErrorMessage(msg);
+    } finally {
+      installingRef.current = false;
+      setBusy(false);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -141,8 +225,7 @@ export function App() {
         setAgentIdInput(publicId);
         setStoredPreview(saved);
         writeStoredPreview(siteIdRef.current, saved);
-        setErrorMessage(null);
-        setStatusMessage("Live preview created! Click Install on Webflow site below.");
+        void runInstall(publicId, siteIdRef.current, "auto");
         return;
       }
 
@@ -151,6 +234,7 @@ export function App() {
         if (typeof data.siteId === "string" && data.siteId) {
           setSiteId(data.siteId);
         }
+        setInstallFailed(false);
         setErrorMessage(null);
         setStatusMessage("Installed in Webflow footer Custom Code. Click Publish in Webflow to go live.");
         void window.webflow?.notify?.({ type: "Success", message: "MadeAgentic widget installed. Publish site to go live." });
@@ -159,7 +243,7 @@ export function App() {
 
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, []);
+  }, [runInstall]);
 
   const handleOpenPreviewPopup = () => {
     setErrorMessage(null);
@@ -184,50 +268,7 @@ export function App() {
 
   const handleInstall = async (event: React.FormEvent) => {
     event.preventDefault();
-    setErrorMessage(null);
-    setStatusMessage(null);
-
-    const cleanAgentId = agentIdInput.trim();
-    if (!AGENT_ID_RE.test(cleanAgentId)) {
-      setErrorMessage("Enter a valid Agent ID starting with ag_ followed by 32 hex characters.");
-      return;
-    }
-    if (!siteId.trim()) {
-      setErrorMessage("Webflow Site ID could not be detected. Open this app inside the Webflow Designer.");
-      return;
-    }
-
-    setBusy(true);
-    try {
-      const idToken = await window.webflow?.getIdToken?.().catch(() => null);
-      const result = await installWidgetOnWebflowSite({
-        siteId,
-        agentPublicId: cleanAgentId,
-        idToken,
-      });
-
-      if (!result.ok) {
-        if (result.code === "WEBFLOW_AUTH_REQUIRED" && result.authorizeUrl) {
-          const authUrl = new URL(result.authorizeUrl);
-          authUrl.searchParams.set("openerOrigin", window.location.origin);
-          window.open(authUrl.toString(), "madeagentic-webflow-oauth", "width=540,height=720");
-          setStatusMessage("Approve Webflow permissions in the popup to finish installing.");
-          return;
-        }
-        setErrorMessage(result.error);
-        await window.webflow?.notify?.({ type: "Error", message: result.error });
-        return;
-      }
-
-      setConnectedAgentId(cleanAgentId);
-      setStatusMessage("Installed in Webflow footer Custom Code. Click Publish in Webflow to go live.");
-      await window.webflow?.notify?.({ type: "Success", message: "MadeAgentic widget installed. Publish site to go live." });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to install widget on Webflow site.";
-      setErrorMessage(msg);
-    } finally {
-      setBusy(false);
-    }
+    await runInstall(agentIdInput, siteId, "manual");
   };
 
   const handleRemove = async () => {
@@ -330,7 +371,13 @@ export function App() {
             />
           </div>
           <button type="submit" className="ma-btn ma-btn-primary" disabled={busy}>
-            {busy ? "Installing..." : connectedAgentId ? "Re-install in Webflow footer" : "Install on Webflow site"}
+            {busy
+              ? "Installing in Webflow footer..."
+              : installFailed
+                ? "Retry install on Webflow site"
+                : connectedAgentId
+                  ? "Re-install in Webflow footer"
+                  : "Install on Webflow site"}
           </button>
         </form>
       </section>
@@ -370,7 +417,7 @@ export function App() {
           <code>custom_code:read</code>, <code>custom_code:write</code>).
         </p>
         <p>
-          30-day free Core trial, then Free (up to 10 chats/month with MadeAgentic link, no phone) or Core ($99/agent/mo).
+          30-day free Core website trial (no card), then Free ($0, up to 10 website chats/month with MadeAgentic link, no phone), Core ($99/agent/mo), or Plus ($249/agent/mo).
         </p>
         <p>
           <a href={`${MADEAGENTIC_SITE_URL}/legal/privacy`} target="_blank" rel="noopener noreferrer">
