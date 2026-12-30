@@ -301,7 +301,7 @@ function madeagentic_ai_receptionist_admin_notices() {
 
 	if (
 		'' === madeagentic_ai_receptionist_agent_id()
-		&& 'settings_page_madeagentic-ai-receptionist' !== $screen_id
+		&& in_array( $screen_id, array( 'dashboard', 'plugins' ), true )
 		&& ! get_option( MADEAGENTIC_AI_RECEPTIONIST_SETUP_DISMISSED_OPTION, false )
 	) {
 		$settings_url = admin_url( 'options-general.php?page=madeagentic-ai-receptionist' );
@@ -377,6 +377,55 @@ function madeagentic_ai_receptionist_notice_key() {
 }
 
 /**
+ * Check whether a hostname is a public live website host suitable for remote preview crawling.
+ *
+ * @param string $host Candidate hostname.
+ * @return bool
+ */
+function madeagentic_ai_receptionist_is_public_site_host( $host ) {
+	$clean = strtolower( trim( (string) $host ) );
+	$clean = rtrim( $clean, '.' );
+	if ( '' === $clean ) {
+		return false;
+	}
+	if ( in_array( $clean, array( 'playground.wordpress.net', 'localhost', 'example.com', 'example.org', 'example.net' ), true ) ) {
+		return false;
+	}
+	if ( preg_match( '/\.(?:local|test|invalid|example)$/', $clean ) ) {
+		return false;
+	}
+	if ( false !== filter_var( trim( $clean, '[]' ), FILTER_VALIDATE_IP ) ) {
+		return false;
+	}
+	return true;
+}
+
+/**
+ * Check whether an email address uses a routable domain before sending it to the preview API.
+ *
+ * @param string $email Candidate email address.
+ * @return bool
+ */
+function madeagentic_ai_receptionist_is_routable_email( $email ) {
+	$clean = strtolower( trim( (string) $email ) );
+	if ( '' === $clean || ! is_email( $clean ) ) {
+		return false;
+	}
+	$at_pos = strrpos( $clean, '@' );
+	if ( false === $at_pos ) {
+		return false;
+	}
+	$domain = rtrim( substr( $clean, $at_pos + 1 ), '.' );
+	if ( in_array( $domain, array( 'localhost', 'example.com', 'example.org', 'example.net' ), true ) ) {
+		return false;
+	}
+	if ( preg_match( '/\.(?:local|test|invalid|example)$/', $domain ) ) {
+		return false;
+	}
+	return true;
+}
+
+/**
  * One-click zero-login preview builder via POST https://madeagentic.com/api/previews.
  */
 function madeagentic_ai_receptionist_create_preview() {
@@ -385,12 +434,29 @@ function madeagentic_ai_receptionist_create_preview() {
 	}
 	check_admin_referer( 'madeagentic_ai_receptionist_create_preview' );
 
+	$settings_url = admin_url( 'options-general.php?page=madeagentic-ai-receptionist' );
+	$site_url     = home_url( '/' );
+	$site_host    = (string) wp_parse_url( $site_url, PHP_URL_HOST );
+
+	if ( ! madeagentic_ai_receptionist_is_public_site_host( $site_host ) ) {
+		set_transient(
+			madeagentic_ai_receptionist_notice_key(),
+			array(
+				'type'    => 'error',
+				'message' => __( 'One-click preview requires a live public domain. This site appears to run on a local or Playground host. Build your agent at https://madeagentic.com/generate?ref=wp and paste the Agent ID below.', 'madeagentic-ai-receptionist' ),
+			),
+			120
+		);
+		wp_safe_redirect( $settings_url );
+		exit;
+	}
+
 	$payload = array(
-		'websiteUrl' => home_url( '/' ),
+		'websiteUrl' => $site_url,
 		'ref'        => 'wp',
 	);
 	$admin_email = trim( (string) get_option( 'admin_email', '' ) );
-	if ( '' !== $admin_email && is_email( $admin_email ) ) {
+	if ( madeagentic_ai_receptionist_is_routable_email( $admin_email ) ) {
 		$payload['email'] = $admin_email;
 	}
 	$via = madeagentic_ai_receptionist_via();
@@ -409,8 +475,6 @@ function madeagentic_ai_receptionist_create_preview() {
 			'body'    => wp_json_encode( $payload ),
 		)
 	);
-
-	$settings_url = admin_url( 'options-general.php?page=madeagentic-ai-receptionist' );
 
 	if ( is_wp_error( $response ) ) {
 		set_transient(
@@ -604,19 +668,30 @@ function madeagentic_ai_receptionist_settings_page() {
 		<?php endif; ?>
 
 		<h2><?php esc_html_e( 'Build my agent from this site', 'madeagentic-ai-receptionist' ); ?></h2>
-		<p><?php esc_html_e( 'Create a live AI receptionist preview from your public pages with no login first, or open the builder.', 'madeagentic-ai-receptionist' ); ?></p>
-		<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px;">
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display: inline; margin: 0;">
-				<input type="hidden" name="action" value="madeagentic_ai_receptionist_create_preview" />
-				<?php wp_nonce_field( 'madeagentic_ai_receptionist_create_preview' ); ?>
-				<button type="submit" class="button button-primary">
-					<?php esc_html_e( 'Create live preview chatbot (no login)', 'madeagentic-ai-receptionist' ); ?>
-				</button>
-			</form>
-			<a class="button" href="<?php echo esc_url( $build_url ); ?>" target="_blank" rel="noopener noreferrer">
-				<?php esc_html_e( 'Open MadeAgentic builder', 'madeagentic-ai-receptionist' ); ?>
-			</a>
-		</div>
+		<?php $is_public_host = madeagentic_ai_receptionist_is_public_site_host( (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST ) ); ?>
+		<?php if ( ! $is_public_host ) : ?>
+			<p><?php esc_html_e( 'This WordPress site is running on a local or Playground host. Build your agent from your live domain on MadeAgentic, then paste the ag_... Agent ID below.', 'madeagentic-ai-receptionist' ); ?></p>
+			<p>
+				<a class="button button-primary" href="<?php echo esc_url( $build_url ); ?>" target="_blank" rel="noopener noreferrer">
+					<?php esc_html_e( 'Open MadeAgentic builder', 'madeagentic-ai-receptionist' ); ?>
+				</a>
+			</p>
+		<?php else : ?>
+			<p><?php esc_html_e( 'Create a live AI receptionist preview from your public pages with no login first, or open the builder.', 'madeagentic-ai-receptionist' ); ?></p>
+			<p class="description"><?php esc_html_e( 'Clicking below sends your site URL and WordPress admin email to madeagentic.com to build the preview and email your claim link.', 'madeagentic-ai-receptionist' ); ?></p>
+			<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px;">
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display: inline; margin: 0;">
+					<input type="hidden" name="action" value="madeagentic_ai_receptionist_create_preview" />
+					<?php wp_nonce_field( 'madeagentic_ai_receptionist_create_preview' ); ?>
+					<button type="submit" class="button button-primary">
+						<?php esc_html_e( 'Create live preview chatbot (no login)', 'madeagentic-ai-receptionist' ); ?>
+					</button>
+				</form>
+				<a class="button" href="<?php echo esc_url( $build_url ); ?>" target="_blank" rel="noopener noreferrer">
+					<?php esc_html_e( 'Open MadeAgentic builder', 'madeagentic-ai-receptionist' ); ?>
+				</a>
+			</div>
+		<?php endif; ?>
 
 		<form action="options.php" method="post">
 			<?php settings_fields( 'madeagentic_ai_receptionist' ); ?>

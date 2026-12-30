@@ -7,14 +7,12 @@ const API_BASE_URL = "https://core.madeagentic.com"
 
 export interface MadeAgenticWidgetProps {
     agentId: string
-    position: "bottom-right" | "bottom-left"
     launcherShape: "default" | "bubble" | "pill" | "smart"
 }
 
 export function MadeAgenticWidget(props: MadeAgenticWidgetProps) {
     const {
         agentId = "",
-        position = "bottom-right",
         launcherShape = "default",
     } = props
 
@@ -39,22 +37,14 @@ export function MadeAgenticWidget(props: MadeAgenticWidgetProps) {
         script.async = true
         script.dataset.agentId = cleanAgentId
         script.dataset.apiBaseUrl = API_BASE_URL
-        script.dataset.position = position
         script.dataset.madeagenticFramerComponent = "1"
         if (launcherShape !== "default") {
             script.dataset.launcherShape = launcherShape
         }
         document.body.appendChild(script)
-
-        return () => {
-            if (script.parentNode) {
-                script.parentNode.removeChild(script)
-            }
-        }
-    }, [cleanAgentId, isCanvas, isStatic, isValidAgentId, launcherShape, position])
+    }, [cleanAgentId, isCanvas, isStatic, isValidAgentId, launcherShape])
 
     if (isStatic || isCanvas) {
-        const alignSelf = position === "bottom-left" ? "flex-start" : "flex-end"
         const statusText = isValidAgentId
             ? `Connected (${cleanAgentId.slice(0, 10)}...)`
             : "Paste your Agent ID in Properties"
@@ -64,7 +54,7 @@ export function MadeAgenticWidget(props: MadeAgenticWidgetProps) {
                 style={{
                     display: "flex",
                     flexDirection: "column",
-                    alignItems: alignSelf,
+                    alignItems: "flex-end",
                     justifyContent: "flex-end",
                     width: "100%",
                     height: "100%",
@@ -100,7 +90,6 @@ export function MadeAgenticWidget(props: MadeAgenticWidgetProps) {
 
 MadeAgenticWidget.defaultProps = {
     agentId: "",
-    position: "bottom-right",
     launcherShape: "default",
 }
 
@@ -110,13 +99,6 @@ addPropertyControls(MadeAgenticWidget, {
         title: "Agent ID",
         placeholder: "ag_00000000000000000000000000000000",
         defaultValue: "",
-    },
-    position: {
-        type: ControlType.Enum,
-        title: "Position",
-        options: ["bottom-right", "bottom-left"],
-        optionTitles: ["Bottom right", "Bottom left"],
-        defaultValue: "bottom-right",
     },
     launcherShape: {
         type: ControlType.Enum,

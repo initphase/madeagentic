@@ -86,6 +86,7 @@ export function App() {
   const [storedPreview, setStoredPreview] = useState<StoredWebflowPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [installFailed, setInstallFailed] = useState(false);
+  const [pendingAuthorizeUrl, setPendingAuthorizeUrl] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const siteIdRef = useRef(siteId);
@@ -140,12 +141,14 @@ export function App() {
         if (result.code === "WEBFLOW_AUTH_REQUIRED" && result.authorizeUrl) {
           const authUrl = new URL(result.authorizeUrl);
           authUrl.searchParams.set("openerOrigin", window.location.origin);
-          const popup = window.open(authUrl.toString(), "madeagentic-webflow-oauth", "width=540,height=720");
+          const authorizeHref = authUrl.toString();
+          setPendingAuthorizeUrl(authorizeHref);
+          const popup = window.open(authorizeHref, "madeagentic-webflow-oauth", "width=540,height=720");
           if (!popup) {
             setInstallFailed(true);
             setStatusMessage(null);
             setErrorMessage(
-              "Your browser blocked the Webflow authorization popup. Click Retry install below to authorize and install.",
+              "Your browser blocked the Webflow authorization popup. Click Authorize & install on Webflow below.",
             );
             return;
           }
@@ -160,6 +163,7 @@ export function App() {
       }
 
       setConnectedAgentId(cleanAgentId);
+      setPendingAuthorizeUrl(null);
       setInstallFailed(false);
       setStatusMessage("Installed in Webflow footer Custom Code. Click Publish in Webflow to go live.");
       await window.webflow?.notify?.({ type: "Success", message: "MadeAgentic widget installed. Publish site to go live." });
@@ -268,6 +272,16 @@ export function App() {
 
   const handleInstall = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (pendingAuthorizeUrl) {
+      const popup = window.open(pendingAuthorizeUrl, "madeagentic-webflow-oauth", "width=540,height=720");
+      if (popup) {
+        setErrorMessage(null);
+        setStatusMessage("Approve Webflow permissions in the popup to finish installing.");
+      } else {
+        setErrorMessage("Your browser blocked the Webflow authorization popup. Allow popups and try again.");
+      }
+      return;
+    }
     await runInstall(agentIdInput, siteId, "manual");
   };
 
@@ -373,11 +387,13 @@ export function App() {
           <button type="submit" className="ma-btn ma-btn-primary" disabled={busy}>
             {busy
               ? "Installing in Webflow footer..."
-              : installFailed
-                ? "Retry install on Webflow site"
-                : connectedAgentId
-                  ? "Re-install in Webflow footer"
-                  : "Install on Webflow site"}
+              : pendingAuthorizeUrl
+                ? "Authorize & install on Webflow"
+                : installFailed
+                  ? "Retry install on Webflow site"
+                  : connectedAgentId
+                    ? "Re-install in Webflow footer"
+                    : "Install on Webflow site"}
           </button>
         </form>
       </section>

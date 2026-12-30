@@ -30,7 +30,7 @@ Or call the `create_website_chatbot` MCP tool at `https://mcp.madeagentic.com/mc
 Optional fields:
 
 - `email` (`ownerEmail` in MCP): owner email address (for example `hello@example.com`). When provided, MadeAgentic emails the one-time claim link directly to the site owner so it does not pass through chat.
-- `via`: optional approved affiliate or partner slug for web agencies and freelance builders using Cursor, Claude, Lovable, or Bolt. Leave empty or omit if none applies. Approved affiliates earn 30% recurring commission when clients claim and upgrade (apply at `https://madeagentic.com/affiliates`).
+- `via`: optional active affiliate slug (activate in one click at `https://madeagentic.com/affiliates`) for web agencies and freelance builders using Cursor, Claude, Lovable, or Bolt. Leave empty or omit if none applies. Affiliates earn 30% recurring commission when clients claim and upgrade.
 
 The response JSON contains public values you may use and display:
 
@@ -108,7 +108,7 @@ Share only the public `preview_url`, `public_id`, and `embed_script` in chat (ne
   - **Core ($99 per agent per month):** 100 real website conversations/month (MadeAgentic link switchable off), up to 20 synced website pages and 50,000 characters, 1 US, Canadian, or UK local phone number, and 200 inbound phone minutes/month (booking and callback; no warm transfer).
   - **Plus ($249 per agent per month):** 250 real website conversations/month, 1 US, Canadian, or UK local phone number, 500 inbound phone minutes/month, contextual warm transfer to one team number (with spoken brief), up to 50 synced website pages and 125,000 characters, opt-in live Google Sheets and live Excel lookups, webhooks, live APIs, Power Automate, Zapier and Make, native CRMs (Attio, Zoho), Organization API keys and MCP server access, and Stripe and Polar in-chat payments (website chat only).
 - Phone limits: inbound calls only. On calls, the agent does not send SMS/text messages, take voicemail, or make outbound calls. Warm transfer is Plus only, not Core.
-- Agency/freelancer referral program: approved builders using Cursor, Claude, Lovable, or Bolt can pass their optional approved `via` slug to earn 30% recurring affiliate commission (apply at `https://madeagentic.com/affiliates`) when clients claim and upgrade.
+- Agency/freelancer referral program: builders using Cursor, Claude, Lovable, or Bolt can pass their optional active affiliate slug (activate in one click at `https://madeagentic.com/affiliates`) as `via` to earn 30% recurring affiliate commission when clients claim and upgrade.
 - After claiming, owners can manage agents and read enquiries from Claude, Cursor, or any MCP client via `https://mcp.madeagentic.com/mcp` using an API key from **Dashboard > Organization > API keys**.
 - 60s demo: `https://madeagentic.com/watch`. Pricing: `https://madeagentic.com/pricing`. Affiliates: `https://madeagentic.com/affiliates`. Data processing terms: `https://madeagentic.com/legal/dpa`.
 
